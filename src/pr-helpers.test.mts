@@ -161,6 +161,14 @@ test('filters correctly match corresponding pull requests', () => {
   assert.equal(readyFilter.matches({ ...basePr, mergeStateStatus: 'CLEAN', reviewDecision: null }), false)
 })
 
+test('ready filter excludes approved rows with observed blockers', () => {
+  const ready = filters.find((filter) => filter.id === 'ready')!
+  assert.equal(ready.matches({ ...basePr, failingChecks: ['preview'] }), false, 'failed check')
+  assert.equal(ready.matches({ ...basePr, mergeable: 'CONFLICTING' }), false, 'conflict')
+  assert.equal(ready.matches({ ...basePr, mergeable: 'UNKNOWN' }), false, 'unknown mergeability')
+  assert.equal(ready.matches({ ...basePr, mergeable: 'MERGEABLE' }), true, 'GraphQL mergeable')
+})
+
 test('isPullRequest rejects rows the cards cannot render', () => {
   const { mergeStateStatus: _state, ...withoutState } = basePr
   assert.equal(isPullRequest(withoutState), false)

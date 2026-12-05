@@ -27,7 +27,7 @@ export const filters: Array<{ id: FilterId; label: string; matches: (pr: PullReq
   { id: 'ci-red', label: 'CI-red', matches: (pr) => pr.failingChecks.length > 0 },
   { id: 'dirty', label: 'CONFLICTING / DIRTY', matches: (pr) => pr.mergeStateStatus === 'DIRTY' || pr.mergeable === false || pr.mergeable === 'CONFLICTING' },
   { id: 'review-blocked', label: 'review-BLOCKED', matches: (pr) => pr.reviewDecision === 'CHANGES_REQUESTED' },
-  { id: 'ready', label: 'CLEAN / APPROVED', matches: (pr) => pr.mergeStateStatus === 'CLEAN' && pr.reviewDecision === 'APPROVED' },
+  { id: 'ready', label: 'CLEAN / APPROVED', matches: (pr) => pr.mergeStateStatus === 'CLEAN' && pr.reviewDecision === 'APPROVED' && isMergeable(pr) && pr.failingChecks.length === 0 },
 ]
 
 export function isPullRequest(value: unknown): value is PullRequest {

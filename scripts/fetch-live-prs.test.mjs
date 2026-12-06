@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -63,6 +63,30 @@ test('run writes every page to the fixture file', () => {
   assert.equal(result.count, 3)
   const written = JSON.parse(readFileSync(output, 'utf8'))
   assert.deepEqual(written.map((item) => item.number), [1, 2, 3])
+})
+
+test('run preserves the existing snapshot when a next page has no cursor', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
+  const previous = JSON.stringify([{ number: 99 }])
+  writeFileSync(output, previous)
+
+  assert.throws(
+    () => run(['node', 'fetch-live-prs.mjs', '--output', output], () => page([pr(1)], true, null)),
+    /missing next-page cursor/,
+  )
+  assert.equal(readFileSync(output, 'utf8'), previous)
+})
+
+test('collectPulls rejects a repeated cursor without fetching it again', () => {
+  const cursors = []
+  const runGraphql = (cursor) => {
+    cursors.push(cursor)
+    if (cursors.length > 2) throw new Error('fetched a repeated cursor')
+    return page([pr(cursors.length)], true, 'c2')
+  }
+
+  assert.throws(() => collectPulls(runGraphql, 'mangeshraut712'), /repeated next-page cursor/)
+  assert.deepEqual(cursors, [undefined, 'c2'])
 })
 
 test('collectPulls drops a collaborator-blocked OpenAI CreatePR and a pyrefly vanity stub', () => {

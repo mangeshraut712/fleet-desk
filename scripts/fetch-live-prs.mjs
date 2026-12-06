@@ -145,6 +145,7 @@ export function collectPulls(runGraphql, author) {
   const prs = []
   let cursor
   const seen = new Set()
+  const seenCursors = new Set()
 
   for (;;) {
     const raw = runGraphql(cursor)
@@ -164,8 +165,16 @@ export function collectPulls(runGraphql, author) {
       if (shouldSkipPullRequest(mapped)) continue
       prs.push(mapped)
     }
-    if (!search.pageInfo?.hasNextPage || !search.pageInfo.endCursor) break
-    cursor = search.pageInfo.endCursor
+    if (!search.pageInfo?.hasNextPage) break
+    const next = search.pageInfo.endCursor
+    if (typeof next !== 'string' || next.length === 0) {
+      throw new Error('GitHub search returned a missing next-page cursor.')
+    }
+    if (seenCursors.has(next)) {
+      throw new Error('GitHub search returned a repeated next-page cursor.')
+    }
+    seenCursors.add(next)
+    cursor = next
   }
 
   return prs

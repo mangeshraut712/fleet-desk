@@ -41,6 +41,7 @@ function App() {
         const response = await fetch(path, { signal: controller.signal, cache: 'no-store' })
         if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`)
         const rows = parsePullRequestSnapshot(await response.json())
+        if (controller.signal.aborted) return
         setPrs(rows.filter((pr) => !shouldSkipPullRequest(pr))); setLastRefresh(new Date().toISOString())
       } catch (reason) {
         if (controller.signal.aborted) return
@@ -63,7 +64,12 @@ function App() {
   const command = pending ? commandFor(pending, winningUrl.trim(), !dryRun) : ''
   const duplicateUrlValid = pending?.kind === 'close-as-dupe' ? isWinningPullUrlForTarget(winningUrl, pending.pr) : isWinningPullUrl(winningUrl)
 
-  function chooseMode(next: SourceMode) { setMode(next); if (next === 'fixture') setDryRun(true) }
+  function chooseMode(next: SourceMode) {
+    if (next === mode) return
+    setLoading(true)
+    setMode(next)
+    if (next === 'fixture') setDryRun(true)
+  }
   function toggleFilter(id: FilterId) { setActiveFilters((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]) }
   function openAction(kind: ActionKind, pr: PullRequest) { setWinningUrl(''); setPending({ kind, pr, stage: 'review' }) }
   function addLog(kind: LogEntry['kind'], message: string) { setLogs((current) => [{ id: Date.now(), kind, message, timestamp: new Date().toISOString() }, ...current]) }
@@ -108,11 +114,11 @@ function App() {
       <section className="filter-panel" aria-labelledby="filter-heading">
         <div className="filter-heading-row"><div><p className="eyebrow" id="filter-heading">Triage filters</p><p className="filter-help">Choose one or more filters. Selected filters are combined.</p></div>{activeFilters.length > 0 && <button className="clear-filters" type="button" onClick={() => setActiveFilters([])}>Clear filters</button>}</div>
         <div className="filter-grid">
-          {filters.map((filter) => <button key={filter.id} className={`filter-chip ${activeFilters.includes(filter.id) ? 'selected' : ''}`} type="button" aria-pressed={activeFilters.includes(filter.id)} onClick={() => toggleFilter(filter.id)}><span>{filter.label}</span><strong>{counts[filter.id]}</strong></button>)}
+          {filters.map((filter) => <button key={filter.id} className={`filter-chip ${activeFilters.includes(filter.id) ? 'selected' : ''}`} type="button" aria-pressed={activeFilters.includes(filter.id)} onClick={() => toggleFilter(filter.id)}><span>{filter.label}</span><strong>{loading ? '—' : counts[filter.id]}</strong></button>)}
         </div>
       </section>
 
-      <section className="list-heading" aria-live="polite"><div><p className="eyebrow">Queue</p><h2>{visible.length} matching pull requests</h2></div><p className="muted">Click a title to open GitHub.</p></section>
+      <section className="list-heading" aria-live="polite"><div><p className="eyebrow">Queue</p><h2>{loading ? 'Loading pull requests…' : `${visible.length} matching pull requests`}</h2></div><p className="muted">Click a title to open GitHub.</p></section>
       <section className="pr-list" aria-label="Pull request list">
         {loading && <div className="empty-state"><span className="spinner" aria-hidden="true" /> Loading pull requests…</div>}
         {!loading && error && <div className="empty-state error-state"><strong>Data could not be loaded.</strong><span>{error}</span></div>}

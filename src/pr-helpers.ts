@@ -45,8 +45,9 @@ export function isPullRequest(value: unknown): value is PullRequest {
     // would pass here and then crash the render.
     typeof pr.mergeStateStatus === 'string' &&
     (typeof pr.reviewDecision === 'string' || pr.reviewDecision === null) &&
-    Array.isArray(pr.failingChecks) &&
-    Array.isArray(pr.labels)
+    typeof pr.updatedAt === 'string' &&
+    Array.isArray(pr.failingChecks) && pr.failingChecks.every((check) => typeof check === 'string') &&
+    Array.isArray(pr.labels) && pr.labels.every((label) => typeof label === 'string')
   )
 }
 

@@ -191,3 +191,16 @@ test('isPullRequest rejects rows the cards cannot render', () => {
   assert.equal(isPullRequest(withoutReview), false)
   assert.equal(isPullRequest({ ...basePr, reviewDecision: null }), true)
 })
+
+test('snapshots reject invalid card metadata without rejecting empty text lists', () => {
+  for (const malformed of [
+    { updatedAt: { value: basePr.updatedAt } },
+    { updatedAt: null },
+    { labels: ['valid', { name: 'enhancement' }] },
+    { failingChecks: [{ name: 'ci' }] },
+  ]) {
+    assert.throws(() => parsePullRequestSnapshot({ prs: [{ ...basePr, ...malformed }] }), /expected shape/)
+  }
+  const valid = { ...basePr, labels: [], failingChecks: [] }
+  assert.deepEqual(parsePullRequestSnapshot({ prs: [valid] }), [valid])
+})

@@ -151,9 +151,10 @@ export function collectPulls(runGraphql, author) {
     const raw = runGraphql(cursor)
     const parsed = JSON.parse(raw)
     const search = parsed?.data?.search
-    if (!search) {
-      const detail = Array.isArray(parsed?.errors) && parsed.errors.length > 0
-        ? parsed.errors.map((err) => err?.message || String(err)).join('; ')
+    const errors = Array.isArray(parsed?.errors) ? parsed.errors : []
+    if (errors.length > 0 || !search) {
+      const detail = errors.length > 0
+        ? errors.map((err) => err?.message || String(err)).join('; ')
         : 'GraphQL response did not include data.search.'
       throw new Error(detail)
     }

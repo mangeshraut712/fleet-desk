@@ -77,6 +77,21 @@ test('run preserves the existing snapshot when a next page has no cursor', () =>
   assert.equal(readFileSync(output, 'utf8'), previous)
 })
 
+test('run preserves the existing snapshot when GitHub returns partial data with errors', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
+  const previous = JSON.stringify([{ number: 99 }])
+  writeFileSync(output, previous)
+  const second = JSON.parse(page([pr(2), null], false, null))
+  second.errors = [{ message: 'GitHub could not resolve all results.' }]
+  const runGraphql = (cursor) => (cursor ? JSON.stringify(second) : page([pr(1)], true, 'c2'))
+
+  assert.throws(
+    () => run(['node', 'fetch-live-prs.mjs', '--output', output], runGraphql),
+    /GitHub could not resolve all results\./,
+  )
+  assert.equal(readFileSync(output, 'utf8'), previous)
+})
+
 test('collectPulls rejects a repeated cursor without fetching it again', () => {
   const cursors = []
   const runGraphql = (cursor) => {

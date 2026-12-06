@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   filters,
   isPullRequest,
+  parsePullRequestSnapshot,
   isMergeable,
   mergeableText,
   reviewText,
@@ -50,6 +51,19 @@ test('isPullRequest rejects non-objects and missing required fields', () => {
   assert.equal(isPullRequest({ ...basePr, url: undefined }), false)
   assert.equal(isPullRequest({ ...basePr, failingChecks: null }), false)
   assert.equal(isPullRequest({ ...basePr, labels: 'label' }), false)
+})
+
+test('parsePullRequestSnapshot accepts arrays and envelopes, including empty lists', () => {
+  for (const rows of [[], [basePr]]) {
+    assert.deepEqual(parsePullRequestSnapshot(rows), rows)
+    assert.deepEqual(parsePullRequestSnapshot({ prs: rows }), rows)
+  }
+})
+
+test('parsePullRequestSnapshot rejects malformed snapshots rather than treating them as empty', () => {
+  for (const payload of [null, 'not a list', {}, { prs: null }, { prs: {} }, { prs: [null] }, [basePr, {}]]) {
+    assert.throws(() => parsePullRequestSnapshot(payload), /did not have the expected shape/)
+  }
 })
 
 test('isMergeable identifies true and MERGEABLE variants', () => {

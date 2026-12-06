@@ -50,6 +50,14 @@ export function isPullRequest(value: unknown): value is PullRequest {
   )
 }
 
+export function parsePullRequestSnapshot(value: unknown): PullRequest[] {
+  const rows: unknown = value && typeof value === 'object' && 'prs' in value ? value.prs : value
+  if (!Array.isArray(rows) || !rows.every(isPullRequest)) {
+    throw new Error('The PR data did not have the expected shape.')
+  }
+  return rows
+}
+
 export function isMergeable(pr: PullRequest): boolean {
   return pr.mergeable === true || pr.mergeable === 'MERGEABLE'
 }

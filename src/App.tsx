@@ -4,7 +4,7 @@ import { shouldSkipPullRequest } from './config.ts'
 import { isWinningPullUrl, isWinningPullUrlForTarget } from './pull-url.ts'
 import {
   filters,
-  isPullRequest,
+  parsePullRequestSnapshot,
   isMergeable,
   mergeableText,
   reviewText,
@@ -40,9 +40,7 @@ function App() {
       try {
         const response = await fetch(path, { signal: controller.signal, cache: 'no-store' })
         if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`)
-        const payload: unknown = await response.json()
-        const rows = Array.isArray(payload) ? payload : payload && typeof payload === 'object' && Array.isArray((payload as { prs?: unknown }).prs) ? (payload as { prs: unknown[] }).prs : []
-        if (!rows.every(isPullRequest)) throw new Error('The PR data did not have the expected shape.')
+        const rows = parsePullRequestSnapshot(await response.json())
         setPrs(rows.filter((pr) => !shouldSkipPullRequest(pr))); setLastRefresh(new Date().toISOString())
       } catch (reason) {
         if (controller.signal.aborted) return

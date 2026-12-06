@@ -122,7 +122,10 @@ function App() {
       <section className="pr-list" aria-label="Pull request list">
         {loading && <div className="empty-state"><span className="spinner" aria-hidden="true" /> Loading pull requests…</div>}
         {!loading && error && <div className="empty-state error-state"><strong>Data could not be loaded.</strong><span>{error}</span></div>}
-        {!loading && !error && visible.length === 0 && <div className="empty-state"><strong>No PRs match these filters.</strong><button type="button" onClick={() => setActiveFilters([])}>Clear filters</button></div>}
+        {!loading && !error && visible.length === 0 && <div className="empty-state">
+          <strong>{prs.length === 0 ? 'No open PRs in this snapshot.' : 'No PRs match these filters.'}</strong>
+          {prs.length > 0 && <button type="button" onClick={() => setActiveFilters([])}>Clear filters</button>}
+        </div>}
         {!loading && !error && visible.map((pr) => (
           <article className="pr-card" key={`${pr.repo}-${pr.number}`}>
             <div className="pr-main">

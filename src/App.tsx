@@ -25,7 +25,7 @@ function App() {
   const [activeFilters, setActiveFilters] = useState<FilterId[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [lastRefresh, setLastRefresh] = useState<string | null>(null)
+  const [loadedAt, setLoadedAt] = useState<string | null>(null)
   const [dryRun, setDryRun] = useState(true)
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [winningUrl, setWinningUrl] = useState('')
@@ -42,7 +42,7 @@ function App() {
         if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`)
         const rows = parsePullRequestSnapshot(await response.json())
         if (controller.signal.aborted) return
-        setPrs(rows.filter((pr) => !shouldSkipPullRequest(pr))); setLastRefresh(new Date().toISOString())
+        setPrs(rows.filter((pr) => !shouldSkipPullRequest(pr))); setLoadedAt(new Date().toISOString())
       } catch (reason) {
         if (controller.signal.aborted) return
         setPrs([])
@@ -107,7 +107,7 @@ function App() {
       </header>
 
       <section className="board-meta" aria-label="Board status">
-        <div><span className={`data-dot ${error ? 'error' : ''}`} aria-hidden="true" /><strong>{mode === 'fixture' ? 'Fixture data' : 'Live snapshot'}</strong><span className="muted">{loading ? 'Loading…' : error ? error : `${prs.length} open PRs${lastRefresh ? ` · refreshed ${formatTime(lastRefresh)}` : ''}`}</span></div>
+        <div><span className={`data-dot ${error ? 'error' : ''}`} aria-hidden="true" /><strong>{mode === 'fixture' ? 'Fixture data' : 'Live snapshot'}</strong><span className="muted">{loading ? 'Loading…' : error ? error : `${prs.length} open PRs${loadedAt ? ` · loaded in this tab ${formatTime(loadedAt)}` : ''}`}</span></div>
         <p>{dryRun ? 'Commands are preview-only.' : 'Confirmation copies a command; the browser never runs gh.'}</p>
       </section>
 

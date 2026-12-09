@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { shouldSkipPullRequest } from './config.ts'
 import { isWinningPullUrl, isWinningPullUrlForTarget } from './pull-url.ts'
@@ -31,6 +31,14 @@ function App() {
   const [winningUrl, setWinningUrl] = useState('')
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [toast, setToast] = useState<string | null>(null)
+  const actionDialog = useRef<HTMLDialogElement>(null)
+  const actionTrigger = useRef<HTMLButtonElement>(null)
+  const hasPending = pending !== null
+
+  useLayoutEffect(() => {
+    const dialog = actionDialog.current
+    if (hasPending && dialog && !dialog.open) dialog.showModal()
+  }, [hasPending])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,7 +79,16 @@ function App() {
     if (next === 'fixture') setDryRun(true)
   }
   function toggleFilter(id: FilterId) { setActiveFilters((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]) }
-  function openAction(kind: ActionKind, pr: PullRequest) { setWinningUrl(''); setPending({ kind, pr, stage: 'review' }) }
+  function openAction(kind: ActionKind, pr: PullRequest, trigger: HTMLButtonElement) {
+    actionTrigger.current = trigger
+    setWinningUrl('')
+    setPending({ kind, pr, stage: 'review' })
+  }
+  function closeAction() {
+    actionDialog.current?.close()
+    actionTrigger.current?.focus()
+    setPending(null)
+  }
   function addLog(kind: LogEntry['kind'], message: string) { setLogs((current) => [{ id: Date.now(), kind, message, timestamp: new Date().toISOString() }, ...current]) }
   async function confirmAction() {
     if (!pending) return
@@ -83,7 +100,7 @@ function App() {
       catch { setToast('Command logged. Copy it from the action log to run manually.') }
       addLog('handoff', `Approved for manual execution: ${actionCommand}`)
     }
-    setPending(null)
+    closeAction()
   }
 
   return (
@@ -134,14 +151,14 @@ function App() {
               <div className="status-row" aria-label={`Status for PR ${pr.number}`}><span className={`status-pill ${isMergeable(pr) ? 'good' : pr.mergeable === 'UNKNOWN' || pr.mergeable === null ? 'warn' : 'bad'}`}>{mergeableText(pr)}</span><span className={`status-pill ${stateTone(pr.mergeStateStatus)}`}>{pr.mergeStateStatus.toLowerCase()}</span><span className={`status-pill ${pr.reviewDecision === 'APPROVED' ? 'good' : pr.reviewDecision === 'CHANGES_REQUESTED' ? 'bad' : 'neutral'}`}>{reviewText(pr.reviewDecision)}</span></div>
               <div className="detail-row"><div className="checks"><span className="detail-label">Checks</span>{pr.failingChecks.length > 0 ? pr.failingChecks.map((check) => <span className="check-fail" key={check}>{check}</span>) : <span className="check-ok">No failing checks</span>}</div>{pr.labels.length > 0 && <div className="labels" aria-label="Labels">{pr.labels.map((label) => <span className="label" key={label}>{label}</span>)}</div>}</div>
             </div>
-            <div className="card-actions"><button className="action-button" type="button" disabled={pr.mergeStateStatus !== 'BEHIND'} title={pr.mergeStateStatus !== 'BEHIND' ? 'Only BEHIND PRs can update their branch.' : undefined} onClick={() => openAction('update-branch', pr)}>Update branch</button><button className="action-button quiet" type="button" onClick={() => openAction('close-as-dupe', pr)}>Close as dupe</button></div>
+            <div className="card-actions"><button className="action-button" type="button" disabled={pr.mergeStateStatus !== 'BEHIND'} title={pr.mergeStateStatus !== 'BEHIND' ? 'Only BEHIND PRs can update their branch.' : undefined} onClick={(event) => openAction('update-branch', pr, event.currentTarget)}>Update branch</button><button className="action-button quiet" type="button" onClick={(event) => openAction('close-as-dupe', pr, event.currentTarget)}>Close as dupe</button></div>
           </article>
         ))}
       </section>
 
       <section className="action-log" aria-labelledby="action-log-heading"><div className="action-log-title"><div><p className="eyebrow" id="action-log-heading">Action log</p><p className="muted">Dry runs show the exact command. No force-push actions are available.</p></div>{logs.length > 0 && <button className="clear-filters" type="button" onClick={() => setLogs([])}>Clear log</button>}</div>{logs.length === 0 ? <p className="log-empty">No actions yet.</p> : <ol className="log-list">{logs.map((entry) => <li key={entry.id} className={entry.kind}><time>{formatTime(entry.timestamp)}</time><code>{entry.message}</code></li>)}</ol>}</section>
 
-      {pending && <div className="modal-backdrop" role="presentation" onMouseDown={() => setPending(null)}><section className="action-modal" role="dialog" aria-modal="true" aria-labelledby="action-modal-title" onMouseDown={(event) => event.stopPropagation()}><p className="eyebrow">{pending.stage === 'review' ? 'Prepare action' : 'Explicit confirmation'}</p><h2 id="action-modal-title">{pending.kind === 'update-branch' ? 'Update branch' : 'Close as duplicate'} for #{pending.pr.number}</h2><p className="modal-pr">{pending.pr.repo} · {pending.pr.title}</p>{pending.kind === 'close-as-dupe' && pending.stage === 'review' && <label className="field-label">Winning PR URL<input autoFocus type="url" value={winningUrl} onChange={(event) => setWinningUrl(event.target.value)} placeholder="https://github.com/owner/repo/pull/123" /><span>Fleet Desk adds a short linking comment, then closes this PR. It never force-pushes.</span></label>}{pending.stage === 'review' && pending.kind === 'update-branch' && <p className="modal-copy">This only requests GitHub to update a BEHIND branch. It does not force-push.</p>}{pending.stage === 'confirm' && <div className="command-preview"><span>Command {dryRun ? 'that would run' : 'to copy for manual execution'}</span><code>{command}</code>{!dryRun && <p>This browser never runs gh. Confirmation copies this reviewed command.</p>}</div>}<div className="modal-actions">{pending.stage === 'confirm' ? <button className="action-button quiet" type="button" onClick={() => setPending((current) => current ? { ...current, stage: 'review' } : current)}>Back</button> : <button className="action-button quiet" type="button" onClick={() => setPending(null)}>Cancel</button>}{pending.stage === 'review' ? <button className="action-button" type="button" disabled={pending.kind === 'close-as-dupe' && !duplicateUrlValid} onClick={() => setPending((current) => current ? { ...current, stage: 'confirm' } : current)}>Review command</button> : <button className={`action-button ${dryRun ? '' : 'danger'}`} type="button" onClick={() => void confirmAction()}>{dryRun ? 'Confirm dry run' : 'Confirm & copy'}</button>}</div></section></div>}
+      {pending && <dialog ref={actionDialog} className="modal-backdrop" aria-labelledby="action-modal-title" onCancel={(event) => { event.preventDefault(); closeAction() }} onMouseDown={(event) => { event.preventDefault(); closeAction() }}><section className="action-modal" onMouseDown={(event) => event.stopPropagation()}><p className="eyebrow">{pending.stage === 'review' ? 'Prepare action' : 'Explicit confirmation'}</p><h2 id="action-modal-title">{pending.kind === 'update-branch' ? 'Update branch' : 'Close as duplicate'} for #{pending.pr.number}</h2><p className="modal-pr">{pending.pr.repo} · {pending.pr.title}</p>{pending.kind === 'close-as-dupe' && pending.stage === 'review' && <label className="field-label">Winning PR URL<input autoFocus type="url" value={winningUrl} onChange={(event) => setWinningUrl(event.target.value)} placeholder="https://github.com/owner/repo/pull/123" /><span>Fleet Desk adds a short linking comment, then closes this PR. It never force-pushes.</span></label>}{pending.stage === 'review' && pending.kind === 'update-branch' && <p className="modal-copy">This only requests GitHub to update a BEHIND branch. It does not force-push.</p>}{pending.stage === 'confirm' && <div className="command-preview"><span>Command {dryRun ? 'that would run' : 'to copy for manual execution'}</span><code>{command}</code>{!dryRun && <p>This browser never runs gh. Confirmation copies this reviewed command.</p>}</div>}<div className="modal-actions">{pending.stage === 'confirm' ? <button className="action-button quiet" type="button" onClick={() => setPending((current) => current ? { ...current, stage: 'review' } : current)}>Back</button> : <button className="action-button quiet" type="button" onClick={closeAction}>Cancel</button>}{pending.stage === 'review' ? <button className="action-button" type="button" disabled={pending.kind === 'close-as-dupe' && !duplicateUrlValid} onClick={() => setPending((current) => current ? { ...current, stage: 'confirm' } : current)}>Review command</button> : <button className={`action-button ${dryRun ? '' : 'danger'}`} type="button" onClick={() => void confirmAction()}>{dryRun ? 'Confirm dry run' : 'Confirm & copy'}</button>}</div></section></dialog>}
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>
   )

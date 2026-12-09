@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { shouldSkipPullRequest } from './config.ts'
 import { isWinningPullUrl, isWinningPullUrlForTarget } from './pull-url.ts'
@@ -23,6 +23,7 @@ function App() {
   const [mode, setMode] = useState<SourceMode>('fixture')
   const [prs, setPrs] = useState<PullRequest[]>([])
   const [activeFilters, setActiveFilters] = useState<FilterId[]>([])
+  const firstFilter = useRef<HTMLButtonElement>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastRefresh, setLastRefresh] = useState<string | null>(null)
@@ -70,6 +71,10 @@ function App() {
     setMode(next)
     if (next === 'fixture') setDryRun(true)
   }
+  function clearFilters() {
+    setActiveFilters([])
+    firstFilter.current?.focus()
+  }
   function toggleFilter(id: FilterId) { setActiveFilters((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]) }
   function openAction(kind: ActionKind, pr: PullRequest) { setWinningUrl(''); setPending({ kind, pr, stage: 'review' }) }
   function addLog(kind: LogEntry['kind'], message: string) { setLogs((current) => [{ id: Date.now(), kind, message, timestamp: new Date().toISOString() }, ...current]) }
@@ -112,9 +117,9 @@ function App() {
       </section>
 
       <section className="filter-panel" aria-labelledby="filter-heading">
-        <div className="filter-heading-row"><div><p className="eyebrow" id="filter-heading">Triage filters</p><p className="filter-help">Choose one or more filters. Selected filters are combined.</p></div>{activeFilters.length > 0 && <button className="clear-filters" type="button" onClick={() => setActiveFilters([])}>Clear filters</button>}</div>
+        <div className="filter-heading-row"><div><p className="eyebrow" id="filter-heading">Triage filters</p><p className="filter-help">Choose one or more filters. Selected filters are combined.</p></div>{activeFilters.length > 0 && <button className="clear-filters" type="button" onClick={clearFilters}>Clear filters</button>}</div>
         <div className="filter-grid">
-          {filters.map((filter) => <button key={filter.id} className={`filter-chip ${activeFilters.includes(filter.id) ? 'selected' : ''}`} type="button" aria-pressed={activeFilters.includes(filter.id)} onClick={() => toggleFilter(filter.id)}><span>{filter.label}</span><strong>{loading || error ? '—' : counts[filter.id]}</strong></button>)}
+          {filters.map((filter, index) => <button key={filter.id} ref={index === 0 ? firstFilter : undefined} className={`filter-chip ${activeFilters.includes(filter.id) ? 'selected' : ''}`} type="button" aria-pressed={activeFilters.includes(filter.id)} onClick={() => toggleFilter(filter.id)}><span>{filter.label}</span><strong>{loading || error ? '—' : counts[filter.id]}</strong></button>)}
         </div>
       </section>
 
@@ -124,7 +129,7 @@ function App() {
         {!loading && error && <div className="empty-state error-state"><strong>Data could not be loaded.</strong><span>{error}</span></div>}
         {!loading && !error && visible.length === 0 && <div className="empty-state">
           <strong>{prs.length === 0 ? 'No open PRs in this snapshot.' : 'No PRs match these filters.'}</strong>
-          {prs.length > 0 && <button type="button" onClick={() => setActiveFilters([])}>Clear filters</button>}
+          {prs.length > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}
         </div>}
         {!loading && !error && visible.map((pr) => (
           <article className="pr-card" key={`${pr.repo}-${pr.number}`}>

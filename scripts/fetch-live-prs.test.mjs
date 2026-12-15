@@ -196,3 +196,24 @@ test('rollupFailingChecks keeps named failures and does not invent one when ever
   assert.deepEqual(rollupFailingChecks({ state: 'SUCCESS', contexts: { totalCount: 140, pageInfo: { hasNextPage: true }, nodes: [] } }), [])
   assert.deepEqual(rollupFailingChecks(null), [])
 })
+
+test('collectPulls skips non-PullRequest search nodes and tolerates null label or check entries', () => {
+  const valid = pr(12, 'microsoft/vscode')
+  valid.labels = { nodes: [null, { name: 'bug' }, {}] }
+  valid.statusCheckRollup = {
+    state: 'FAILURE',
+    contexts: {
+      totalCount: 3,
+      pageInfo: { hasNextPage: false },
+      nodes: [null, { __typename: 'CheckRun', name: 'build', conclusion: 'FAILURE' }, { __typename: 'StatusContext', state: 'ERROR' }],
+    },
+  }
+  const missingLabels = pr(13, 'facebook/react')
+  missingLabels.labels = null
+
+  const prs = collectPulls(() => page([null, {}, valid, missingLabels], false, null), 'mangeshraut712')
+  assert.deepEqual(prs.map((item) => item.number), [12, 13])
+  assert.deepEqual(prs[0].labels, ['bug'])
+  assert.deepEqual(prs[0].failingChecks, ['build'])
+  assert.deepEqual(prs[1].labels, [])
+})

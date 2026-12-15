@@ -86,12 +86,13 @@ export function failedChecks(contexts = []) {
     'TIMED_OUT',
   ])
 
-  for (const check of contexts) {
-    if (check.__typename === 'CheckRun' && failedConclusions.has(check.conclusion)) {
+  for (const check of contexts ?? []) {
+    if (!check || typeof check !== 'object') continue
+    if (check.__typename === 'CheckRun' && failedConclusions.has(check.conclusion) && typeof check.name === 'string') {
       failed.add(check.name)
     }
 
-    if (check.__typename === 'StatusContext' && ['ERROR', 'FAILURE'].includes(check.state)) {
+    if (check.__typename === 'StatusContext' && ['ERROR', 'FAILURE'].includes(check.state) && typeof check.context === 'string') {
       failed.add(check.context)
     }
   }
@@ -131,7 +132,9 @@ export function mapPull(pr, author) {
     mergeStateStatus: pr.mergeStateStatus ?? 'UNKNOWN',
     reviewDecision: pr.reviewDecision ?? 'PENDING',
     failingChecks: rollupFailingChecks(pr.statusCheckRollup),
-    labels: pr.labels.nodes.map((label) => label.name),
+    labels: (pr.labels?.nodes ?? [])
+      .filter((label) => typeof label?.name === 'string')
+      .map((label) => label.name),
     updatedAt: pr.updatedAt,
     orgAllowlisted: isAllowlistedRepo(pr.repository.nameWithOwner),
   }
@@ -158,8 +161,12 @@ export function collectPulls(runGraphql, author) {
         : 'GraphQL response did not include data.search.'
       throw new Error(detail)
     }
-    for (const pr of (search.nodes ?? []).filter(Boolean)) {
-      const key = pr.url || `${pr.repository?.nameWithOwner}#${pr.number}`
+    for (const pr of search.nodes ?? []) {
+      // GitHub's search union serializes non-PullRequest matches as empty objects {}.
+      if (!pr || typeof pr !== 'object' || !pr.repository?.nameWithOwner || typeof pr.number !== 'number') {
+        continue
+      }
+      const key = pr.url || `${pr.repository.nameWithOwner}#${pr.number}`
       if (seen.has(key)) continue
       seen.add(key)
       const mapped = mapPull(pr, author)

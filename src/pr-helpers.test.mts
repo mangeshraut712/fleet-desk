@@ -167,6 +167,8 @@ test('filters correctly match corresponding pull requests', () => {
 
   // review-blocked
   assert.equal(reviewBlockedFilter.matches({ ...basePr, reviewDecision: 'CHANGES_REQUESTED' }), true)
+  assert.equal(reviewBlockedFilter.matches({ ...basePr, mergeStateStatus: 'BLOCKED', reviewDecision: 'REVIEW_REQUIRED' }), true)
+  assert.equal(reviewBlockedFilter.matches({ ...basePr, mergeStateStatus: 'BLOCKED', reviewDecision: null }), false)
   assert.equal(reviewBlockedFilter.matches({ ...basePr, reviewDecision: 'APPROVED' }), false)
 
   // ready

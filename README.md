@@ -1,5 +1,7 @@
 # Fleet Desk
 
+[Open Fleet Desk](https://mangeshraut712.github.io/fleet-desk/)
+
 Fleet Desk is a small local board for reviewing open pull requests authored by
 `mangeshraut712`. It starts with checked-in fixture data, so every filter and
 dry-run action works without GitHub credentials or network access.

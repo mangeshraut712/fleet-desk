@@ -11,6 +11,7 @@ function usage(exitCode = 0) {
   npm run pr:action -- update-branch <pr-url> [--execute]
   npm run pr:action -- view <pr-url> [--execute]
   npm run pr:action -- browse <pr-url> [--execute]
+  npm run pr:action -- web <pr-url> [--execute]
   npm run pr:action -- files <pr-url> [--execute]
   npm run pr:action -- review <pr-url> [--execute]
   npm run pr:action -- status <pr-url> [--execute]
@@ -132,7 +133,7 @@ try {
     const pr = parsePullUrl(urls[0])
     commands = [[
       'Check pull request status',
-      ['pr', 'view', String(pr.number), '--repo', pr.repo, '--json', 'state,reviewDecision,mergeable'],
+      ['pr', 'view', String(pr.number), '--repo', pr.repo, '--json', 'state,reviewDecision,mergeable,mergeStateStatus'],
     ]]
   } else if (action === 'diff' && urls.length === 1) {
     const pr = parsePullUrl(urls[0])
@@ -190,8 +191,8 @@ try {
     ]]
   } else if (action === 'comment' && urls.length >= 2) {
     const pr = parsePullUrl(urls[0])
-    const commentBody = urls.slice(1).join(' ').trim()
-    if (!commentBody) {
+    const commentBody = urls.slice(1).join(' ')
+    if (!commentBody.trim()) {
       throw new Error('Comment body must not be empty.')
     }
     commands = [[

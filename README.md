@@ -71,6 +71,11 @@ action comments with the winning PR URL before it closes the duplicate. The
 bridge rejects a PR used as its own duplicate and URLs with percent-encoded
 owner or repository names. It never force-pushes or deletes a branch.
 
+To preview opening a PR in the browser, run
+`npm run pr:action -- browse https://github.com/OWNER/REPO/pull/123`.
+The `web` alias works identically. Appending `--execute` opens the page via
+`gh pr view --web` without modifying the PR.
+
 Run the offline action-bridge regression tests with `node --test scripts/pr-action.test.mjs`.
 
 ## Configuration

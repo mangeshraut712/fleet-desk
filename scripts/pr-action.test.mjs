@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 
 const script = new URL('./pr-action.mjs', import.meta.url)
@@ -79,7 +82,7 @@ test('preserves status pull request dry runs', () => {
   const result = run('status', 'https://github.com/example/project/pull/12')
   assert.equal(result.status, 0)
   assert.match(result.stdout, /DRY RUN/)
-  assert.match(result.stdout, /gh pr view 12 --repo example\/project --json state,reviewDecision,mergeable/)
+  assert.match(result.stdout, /gh pr view 12 --repo example\/project --json state,reviewDecision,mergeable,mergeStateStatus/)
 })
 
 test('preserves diff pull request dry runs', () => {
@@ -171,6 +174,8 @@ for (const encodedUrl of [
       ['duplicate', ['close-as-dupe', encodedUrl, 'https://github.com/example/project/pull/12']],
       ['winner', ['close-as-dupe', 'https://github.com/example/project/pull/12', encodedUrl]],
       ['update', ['update-branch', encodedUrl]],
+      ['checkout', ['checkout', encodedUrl]],
+      ['ready', ['ready', encodedUrl]],
     ]) {
       test(`rejects encoded ${label} URL ${encodedUrl} in ${mode.length ? 'execute' : 'dry-run'} mode`, () => {
         const result = run(...args, ...mode)
@@ -216,3 +221,36 @@ for (const url of ['https://github.com/$(id)/project/pull/12', 'https://github.c
     assert.equal(result.stdout, '')
   })
 }
+
+test('lists both browser actions in help', () => {
+  const result = run('--help')
+  assert.match(result.stderr, /-- browse <pr-url>/)
+  assert.match(result.stderr, /-- web <pr-url>/)
+})
+
+for (const action of ['browse', 'web']) {
+  test(`executes ${action} via a local gh fixture`, { skip: process.platform === 'win32' }, t => {
+    const dir = mkdtempSync(join(tmpdir(), 'pr-action-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    writeFileSync(join(dir, 'gh'), '#!/bin/sh\nprintf "fixture:%s\\n" "$@"\n', { mode: 0o700 })
+    const result = spawnSync(process.execPath, [
+      script.pathname, action, 'https://github.com/example/project/pull/12', '--execute',
+    ], { encoding: 'utf8', env: { PATH: dir } })
+    assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(result.stdout.split('\n').filter(line => line.startsWith('fixture:')), [
+      'fixture:pr', 'fixture:view', 'fixture:12', 'fixture:--repo', 'fixture:example/project', 'fixture:--web',
+    ])
+  })
+}
+
+test('keeps indentation in Markdown code blocks', () => {
+  const result = run('comment', 'https://github.com/example/project/pull/12', '    code')
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /--body '    code'/)
+})
+
+test('rejects a whitespace-only comment', () => {
+  const result = run('comment', 'https://github.com/example/project/pull/12', '    ')
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /must not be empty/)
+})

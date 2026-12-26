@@ -6,7 +6,7 @@ h1, h2, p { margin-top: 0; }
 h1 { margin-bottom: 8px; color: var(--ink); font-size: clamp(2.3rem, 4vw, 3.8rem); letter-spacing: -.055em; line-height: .95; }
 h2 { margin-bottom: 0; color: var(--ink); font-size: 1.05rem; letter-spacing: -.025em; }
 .subtitle, .filter-help, .muted, .log-empty, .modal-copy, .modal-pr { color: var(--ink-muted); }
-.subtitle { margin-bottom: 0; font-size: .95rem; }
+.subtitle { overflow-wrap: anywhere; margin-bottom: 0; font-size: .95rem; }
 .source-controls { gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .source-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); }
 button, input { font: inherit; }

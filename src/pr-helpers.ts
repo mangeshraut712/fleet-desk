@@ -67,6 +67,15 @@ export function parsePullRequestSnapshot(value: unknown): PullRequest[] {
   return rows
 }
 
+export function snapshotAuthor(rows: ReadonlyArray<{ author?: unknown }>): string | null {
+  const first = rows[0]?.author
+  if (typeof first !== 'string' || !first.trim()) return null
+  const login = first.trim().toLowerCase()
+  return rows.every(({ author }) => typeof author === 'string' && author.trim().toLowerCase() === login)
+    ? first.trim()
+    : null
+}
+
 export function isMergeable(pr: PullRequest): boolean {
   return pr.mergeable === true || pr.mergeable === 'MERGEABLE'
 }

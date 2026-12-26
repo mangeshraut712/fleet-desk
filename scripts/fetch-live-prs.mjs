@@ -136,13 +136,13 @@ export function rollupFailingChecks(rollup) {
   return failing
 }
 
-export function mapPull(pr, author) {
+export function mapPull(pr) {
   return {
     number: pr.number,
     title: pr.title,
     repo: pr.repository.nameWithOwner,
     url: pr.url,
-    author: pr.author?.login ?? author,
+    author: typeof pr.author?.login === 'string' ? pr.author.login : '',
     mergeable: pr.mergeable ?? 'UNKNOWN',
     mergeStateStatus: pr.mergeStateStatus ?? 'UNKNOWN',
     reviewDecision: pr.reviewDecision ?? 'PENDING',
@@ -186,7 +186,7 @@ function withAllLabels(pr, runGraphql) {
  * Walk every search page. GitHub caps each page at 100; a single request
  * silently drops any open PRs after that.
  */
-export function collectPulls(runGraphql, author) {
+export function collectPulls(runGraphql) {
   const prs = []
   let cursor
   const seen = new Set()
@@ -214,7 +214,7 @@ export function collectPulls(runGraphql, author) {
       const key = pr.url || `${pr.repository.nameWithOwner}#${pr.number}`
       if (seen.has(key)) continue
       seen.add(key)
-      const mapped = mapPull(withAllLabels(pr, runGraphql), author)
+      const mapped = mapPull(withAllLabels(pr, runGraphql))
       if (shouldSkipPullRequest(mapped)) continue
       prs.push(mapped)
     }
@@ -265,7 +265,7 @@ export function run(argv = process.argv, runGraphql) {
   const author = readOption(argv, '--author', 'mangeshraut712')
   const output = resolve(readOption(argv, '--output', defaultOutput))
   const pageSize = parsePageSize(readOption(argv, '--page-size', undefined))
-  const prs = collectPulls(runGraphql ?? defaultGraphqlRunner(author, pageSize), author)
+  const prs = collectPulls(runGraphql ?? defaultGraphqlRunner(author, pageSize))
   parsePullRequestSnapshot(prs)
   mkdirSync(dirname(output), { recursive: true })
   writeFileSync(output, `${JSON.stringify(prs, null, 2)}\n`)

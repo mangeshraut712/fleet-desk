@@ -56,6 +56,14 @@ export function parsePullRequestSnapshot(value: unknown): PullRequest[] {
   if (!Array.isArray(rows) || !rows.every(isPullRequest)) {
     throw new Error('The PR data did not have the expected shape.')
   }
+  const seen = new Set<string>()
+  for (const pr of rows) {
+    const key = pr.repo.toLowerCase() + '#' + pr.number
+    if (seen.has(key)) {
+      throw new Error('The PR data contains a duplicate pull request (' + key + ').')
+    }
+    seen.add(key)
+  }
   return rows
 }
 

@@ -206,3 +206,14 @@ test('snapshots reject invalid card metadata without rejecting empty text lists'
   const valid = { ...basePr, labels: [], failingChecks: [] }
   assert.deepEqual(parsePullRequestSnapshot({ prs: [valid] }), [valid])
 })
+
+test('snapshots reject a card whose link targets a different pull request', () => {
+  for (const url of ['https://github.com/org/other/pull/42', 'https://github.com/org/repo/pull/43']) {
+    assert.throws(() => parsePullRequestSnapshot([{ ...basePr, url }]), /expected shape/, url)
+  }
+})
+
+test('snapshots accept equivalent repository casing and canonical PR numbers', () => {
+  const row = { ...basePr, url: 'https://github.com/Org/Repo/pull/042/files?tab=files' }
+  assert.deepEqual(parsePullRequestSnapshot({ prs: [row] }), [row])
+})

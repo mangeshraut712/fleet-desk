@@ -33,14 +33,14 @@ export const filters: Array<{ id: FilterId; label: string; matches: (pr: PullReq
 export function isPullRequest(value: unknown): value is PullRequest {
   if (!value || typeof value !== 'object') return false
   const pr = value as Record<string, unknown>
+  // Cards display repo and number, but links and action commands use the URL.
+  const target = typeof pr.url === 'string' ? parseWinningPullUrl(pr.url) : null
   return (
-    typeof pr.number === 'number' &&
+    target !== null &&
+    pr.number === target.number &&
     typeof pr.title === 'string' &&
     typeof pr.repo === 'string' &&
-    typeof pr.url === 'string' &&
-    // The URL becomes a link href and part of a copied shell command, so only
-    // accept a canonical https://github.com/<owner>/<repo>/pull/<n> URL.
-    parseWinningPullUrl(pr.url) !== null &&
+    pr.repo.toLowerCase() === target.repo.toLowerCase() &&
     // The cards call mergeStateStatus.toLowerCase(), so a row without it
     // would pass here and then crash the render.
     typeof pr.mergeStateStatus === 'string' &&

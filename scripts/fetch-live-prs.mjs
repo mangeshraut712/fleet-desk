@@ -22,12 +22,26 @@ export const orgAllowlist = new Set(
   fleetDeskConfig.organizationAllowlist.flatMap(({ slugs }) => slugs),
 )
 
+const labelFields = `pageInfo { hasNextPage endCursor } nodes { name }`
+
+const labelQuery = `
+  query FleetDeskLabels($id: ID!, $cursor: String!) {
+    node(id: $id) {
+      id
+      ... on PullRequest {
+        labels(first: 100, after: $cursor) { ${labelFields} }
+      }
+    }
+  }
+`
+
 export const query = `
   query FleetDesk($searchQuery: String!, $cursor: String, $pageSize: Int = 25) {
     search(query: $searchQuery, type: ISSUE, first: $pageSize, after: $cursor) {
       pageInfo { hasNextPage endCursor }
       nodes {
         ... on PullRequest {
+          id
           number
           title
           url
@@ -36,7 +50,7 @@ export const query = `
           mergeable
           mergeStateStatus
           reviewDecision
-          labels(first: 30) { nodes { name } }
+          labels(first: 30) { ${labelFields} }
           updatedAt
           statusCheckRollup {
             state
@@ -141,6 +155,33 @@ export function mapPull(pr, author) {
   }
 }
 
+// Labels are a separate connection per PR. An exclusion can depend on a
+// label beyond the first page, so finish reading it before filtering.
+function withAllLabels(pr, runGraphql) {
+  if (pr.labels == null) return pr
+  let labels = pr.labels
+  const nodes = []
+  const seen = new Set()
+  for (;;) {
+    if (!Array.isArray(labels?.nodes) || typeof labels.pageInfo?.hasNextPage !== 'boolean') {
+      throw new Error('GitHub returned an incomplete label page.')
+    }
+    nodes.push(...labels.nodes)
+    if (!labels.pageInfo.hasNextPage) return { ...pr, labels: { nodes } }
+
+    const cursor = labels.pageInfo.endCursor
+    if (typeof pr.id !== 'string' || !pr.id || typeof cursor !== 'string' || !cursor || seen.has(cursor)) {
+      throw new Error('Cannot continue label pagination without a PR ID and a fresh cursor.')
+    }
+    seen.add(cursor)
+    const result = JSON.parse(runGraphql(cursor, pr.id))
+    if (result?.errors?.length || result?.data?.node?.id !== pr.id) {
+      throw new Error('GitHub did not return labels for the requested pull request.')
+    }
+    labels = result.data.node.labels
+  }
+}
+
 /**
  * Walk every search page. GitHub caps each page at 100; a single request
  * silently drops any open PRs after that.
@@ -173,7 +214,7 @@ export function collectPulls(runGraphql, author) {
       const key = pr.url || `${pr.repository.nameWithOwner}#${pr.number}`
       if (seen.has(key)) continue
       seen.add(key)
-      const mapped = mapPull(pr, author)
+      const mapped = mapPull(withAllLabels(pr, runGraphql), author)
       if (shouldSkipPullRequest(mapped)) continue
       prs.push(mapped)
     }
@@ -193,17 +234,17 @@ export function collectPulls(runGraphql, author) {
 }
 
 export function defaultGraphqlRunner(author, pageSize = PAGE_SIZE) {
-  return (cursor) => {
-    const args = [
-      'api',
-      'graphql',
-      '-f',
-      `query=${query}`,
-      '-f',
-      `searchQuery=is:pr is:open author:${author} archived:false`,
-      '-F',
-      `pageSize=${pageSize}`,
-    ]
+  return (cursor, pullId) => {
+    const args = ['api', 'graphql']
+    if (pullId) {
+      args.push('-f', `query=${labelQuery}`, '-f', `id=${pullId}`)
+    } else {
+      args.push(
+        '-f', `query=${query}`,
+        '-f', `searchQuery=is:pr is:open author:${author} archived:false`,
+        '-F', `pageSize=${pageSize}`,
+      )
+    }
     if (cursor) {
       args.push('-f', `cursor=${cursor}`)
     }

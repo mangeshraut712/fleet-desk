@@ -26,7 +26,7 @@ function pr(n, repo = 'example/project') {
     mergeable: 'MERGEABLE',
     mergeStateStatus: 'CLEAN',
     reviewDecision: 'REVIEW_REQUIRED',
-    labels: { nodes: [] },
+    labels: { pageInfo: { hasNextPage: false }, nodes: [] },
     updatedAt: '2026-11-10T00:00:00Z',
     statusCheckRollup: { contexts: { nodes: [] } },
   }
@@ -107,7 +107,7 @@ test('collectPulls rejects a repeated cursor without fetching it again', () => {
 test('collectPulls drops a collaborator-blocked OpenAI CreatePR and a pyrefly vanity stub', () => {
   const blocked = pr(7, 'openai/codex')
   blocked.title = 'CreatePR: add a collaborator-only workflow'
-  blocked.labels = { nodes: [{ name: 'collaborator-blocked' }] }
+  blocked.labels = { pageInfo: { hasNextPage: false }, nodes: [{ name: 'collaborator-blocked' }] }
   const vanity = pr(8, 'facebook/pyrefly')
   vanity.title = 'add a fixture-stub for the vanity demo'
   const kept = pr(9, 'microsoft/vscode')
@@ -199,7 +199,7 @@ test('rollupFailingChecks keeps named failures and does not invent one when ever
 
 test('collectPulls skips non-PullRequest search nodes and tolerates null label or check entries', () => {
   const valid = pr(12, 'microsoft/vscode')
-  valid.labels = { nodes: [null, { name: 'bug' }, {}] }
+  valid.labels = { pageInfo: { hasNextPage: false }, nodes: [null, { name: 'bug' }, {}] }
   valid.statusCheckRollup = {
     state: 'FAILURE',
     contexts: {
@@ -248,4 +248,64 @@ test('run does not replace a usable snapshot with a row the board rejects', () =
     /expected shape/,
   )
   assert.equal(readFileSync(output, 'utf8'), previous)
+})
+
+function manyLabels(number, repo) {
+  const pull = pr(number, repo)
+  pull.id = 'pull-' + number
+  pull.labels = {
+    nodes: Array.from({ length: 30 }, (_, i) => ({ name: 'topic-' + i })),
+    pageInfo: { hasNextPage: true, endCursor: 'labels-2' },
+  }
+  return pull
+}
+
+function labelPage(id, names, next = null) {
+  const labels = {
+    nodes: names.map((name) => ({ name })),
+    pageInfo: { hasNextPage: next !== null, endCursor: next },
+  }
+  return JSON.stringify({ data: { node: { id, labels } } })
+}
+
+test('run applies exclusions after reading later labels and keeps the search cursor separate', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
+  const blocked = manyLabels(1, 'openai/example')
+  blocked.title = 'Create PR for tools'
+  const vanity = manyLabels(2, 'example/pyrefly')
+  vanity.labels.nodes[0].name = 'fixture-stub'
+  const kept = manyLabels(3, 'example/project')
+  const runner = (cursor, id) => {
+    if (!cursor) return page([blocked, vanity, kept], true, 'search-2')
+    if (cursor === 'search-2') return page([pr(4)], false, null)
+    if (cursor === 'labels-3') return labelPage(id, ['ready'])
+    assert.equal(cursor, 'labels-2')
+    if (id === blocked.id) return labelPage(id, ['collaborator-blocked'])
+    if (id === vanity.id) return labelPage(id, ['vanity'])
+    assert.equal(id, kept.id)
+    return labelPage(id, ['triage'], 'labels-3')
+  }
+  run(['node', 'fetch-live-prs.mjs', '--output', output], runner)
+  const rows = JSON.parse(readFileSync(output, 'utf8'))
+  assert.deepEqual(rows.map((row) => row.number), [3, 4])
+  assert.deepEqual(rows[0].labels.slice(30), ['triage', 'ready'])
+})
+
+test('a broken label continuation never replaces a usable snapshot', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
+  const previous = JSON.stringify([mapPull(pr(9), 'example')])
+  writeFileSync(output, previous)
+  const pull = manyLabels(1, 'example/project')
+  for (const response of [
+    labelPage(pull.id, [], 'labels-2'),
+    labelPage('other-pr', ['wrong']),
+    JSON.stringify({ data: { node: null } }),
+    JSON.stringify({ data: { node: { id: pull.id, labels: null } } }),
+    JSON.stringify({ data: { node: { id: pull.id, labels: { nodes: [] } } } }),
+    JSON.stringify({ ...JSON.parse(labelPage(pull.id, [])), errors: [{ message: 'partial' }] }),
+  ]) {
+    const runner = (cursor) => cursor ? response : page([pull], false, null)
+    assert.throws(() => run(['node', 'fetch-live-prs.mjs', '--output', output], runner), /label/i)
+    assert.equal(readFileSync(output, 'utf8'), previous)
+  }
 })

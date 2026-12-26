@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fleetDeskConfig, isAllowlistedRepo } from '../src/config.ts'
+import { parsePullRequestSnapshot } from '../src/pr-helpers.ts'
 import { shouldSkipPullRequest } from '../src/skip-pr.js'
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
@@ -161,7 +162,10 @@ export function collectPulls(runGraphql, author) {
         : 'GraphQL response did not include data.search.'
       throw new Error(detail)
     }
-    for (const pr of search.nodes ?? []) {
+    if (!Array.isArray(search.nodes) || typeof search.pageInfo?.hasNextPage !== 'boolean') {
+      throw new Error('GitHub returned an incomplete search page. Expected nodes and pageInfo.hasNextPage.')
+    }
+    for (const pr of search.nodes) {
       // GitHub's search union serializes non-PullRequest matches as empty objects {}.
       if (!pr || typeof pr !== 'object' || !pr.repository?.nameWithOwner || typeof pr.number !== 'number') {
         continue
@@ -173,7 +177,7 @@ export function collectPulls(runGraphql, author) {
       if (shouldSkipPullRequest(mapped)) continue
       prs.push(mapped)
     }
-    if (!search.pageInfo?.hasNextPage) break
+    if (!search.pageInfo.hasNextPage) break
     const next = search.pageInfo.endCursor
     if (typeof next !== 'string' || next.length === 0) {
       throw new Error('GitHub search returned a missing next-page cursor.')
@@ -221,6 +225,7 @@ export function run(argv = process.argv, runGraphql) {
   const output = resolve(readOption(argv, '--output', defaultOutput))
   const pageSize = parsePageSize(readOption(argv, '--page-size', undefined))
   const prs = collectPulls(runGraphql ?? defaultGraphqlRunner(author, pageSize), author)
+  parsePullRequestSnapshot(prs)
   mkdirSync(dirname(output), { recursive: true })
   writeFileSync(output, `${JSON.stringify(prs, null, 2)}\n`)
   return { output, count: prs.length }

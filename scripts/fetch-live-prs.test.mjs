@@ -217,3 +217,35 @@ test('collectPulls skips non-PullRequest search nodes and tolerates null label o
   assert.deepEqual(prs[0].failingChecks, ['build'])
   assert.deepEqual(prs[1].labels, [])
 })
+
+test('run preserves the previous snapshot on an incomplete search page', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
+  const previous = JSON.stringify([mapPull(pr(99), 'dev')])
+  writeFileSync(output, previous)
+  for (const search of [
+    { nodes: [pr(2)] },
+    { nodes: [], pageInfo: { hasNextPage: null } },
+    { nodes: null, pageInfo: { hasNextPage: false } },
+    { pageInfo: { hasNextPage: false } },
+  ]) {
+    const runner = (cursor) => cursor ? JSON.stringify({ data: { search } }) : page([pr(1)], true, 'c2')
+    assert.throws(() => run(['node', 'fetch-live-prs.mjs', '--output', output], runner), /incomplete search page/i)
+    assert.equal(readFileSync(output, 'utf8'), previous)
+  }
+})
+
+test('an explicitly empty final page is a valid refresh', () => {
+  assert.deepEqual(collectPulls(() => page([], false, null), 'dev'), [])
+})
+
+test('run does not replace a usable snapshot with a row the board rejects', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
+  const previous = JSON.stringify([mapPull(pr(99), 'dev')])
+  writeFileSync(output, previous)
+  const mismatched = { ...pr(1), url: pr(2).url }
+  assert.throws(
+    () => run(['node', 'fetch-live-prs.mjs', '--output', output], () => page([mismatched], false, null)),
+    /expected shape/,
+  )
+  assert.equal(readFileSync(output, 'utf8'), previous)
+})

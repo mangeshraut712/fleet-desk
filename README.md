@@ -23,6 +23,12 @@ For a production check:
 npm run build
 ```
 
+The default build uses relative asset and snapshot URLs so you can serve
+`dist/` at the site root or under a directory such as `/fleet-desk/`.
+To check a nested build locally, run `npm run build -- --base=/fleet-desk/`
+and `npm run preview -- --base=/fleet-desk/`. Open the printed address
+with the `/fleet-desk/` path and confirm that Fixture mode shows PR cards.
+
 ## Data modes
 
 **Fixture** is the default. It reads `public/fixtures/prs.json`, which is part

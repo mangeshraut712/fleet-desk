@@ -217,3 +217,12 @@ test('snapshots accept equivalent repository casing and canonical PR numbers', (
   const row = { ...basePr, url: 'https://github.com/Org/Repo/pull/042/files?tab=files' }
   assert.deepEqual(parsePullRequestSnapshot({ prs: [row] }), [row])
 })
+
+test('duplicate pull requests cannot inflate counts or show conflicting states', () => {
+  const updated = { ...basePr, repo: 'ORG/Repo', url: basePr.url + '#review', failingChecks: ['CI'] }
+  assert.throws(() => parsePullRequestSnapshot([basePr, basePr]), /duplicate/i)
+  assert.throws(() => parsePullRequestSnapshot({ prs: [basePr, updated] }), /duplicate/i)
+
+  const other = { ...basePr, repo: 'org/other', url: 'https://github.com/org/other/pull/42' }
+  assert.deepEqual(parsePullRequestSnapshot([basePr, other]), [basePr, other])
+})

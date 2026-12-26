@@ -4,6 +4,7 @@ import { shouldSkipPullRequest } from './config.ts'
 import { isWinningPullUrl, isWinningPullUrlForTarget } from './pull-url.ts'
 import {
   filters,
+  snapshotAuthor,
   parsePullRequestSnapshot,
   isMergeable,
   mergeableText,
@@ -70,6 +71,7 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [toast])
 
+  const author = loading || error ? null : snapshotAuthor(prs)
   const visible = useMemo(() => activeFilters.length === 0 ? prs : prs.filter((pr) => activeFilters.some((id) => filters.find((filter) => filter.id === id)?.matches(pr))), [activeFilters, prs])
   const counts = useMemo(() => Object.fromEntries(filters.map((filter) => [filter.id, prs.filter(filter.matches).length])) as Record<FilterId, number>, [prs])
   const command = pending ? commandFor(pending, winningUrl.trim(), !dryRun) : ''
@@ -117,7 +119,7 @@ function App() {
         <div>
           <p className="eyebrow">PR watch board</p>
           <h1>Fleet Desk</h1>
-          <p className="subtitle">Open pull requests by <strong>mangeshraut712</strong></p>
+          <p className="subtitle">Open pull requests{author && <> by <strong>{author}</strong></>}</p>
         </div>
         <div className="source-controls" aria-label="Data source controls">
           <div className="source-toggle" role="group" aria-label="Data source">

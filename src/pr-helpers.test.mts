@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   filters,
+  snapshotAuthor,
   isPullRequest,
   parsePullRequestSnapshot,
   isMergeable,
@@ -225,4 +226,13 @@ test('duplicate pull requests cannot inflate counts or show conflicting states',
 
   const other = { ...basePr, repo: 'org/other', url: 'https://github.com/org/other/pull/42' }
   assert.deepEqual(parsePullRequestSnapshot([basePr, other]), [basePr, other])
+})
+
+test('the board only attributes a snapshot to a single known author', () => {
+  assert.equal(snapshotAuthor([basePr, { ...basePr, author: 'DEV1' }]), 'dev1')
+  assert.equal(snapshotAuthor([{ ...basePr, author: ' octocat ' }]), 'octocat')
+  assert.equal(snapshotAuthor([]), null)
+  for (const author of ['dev2', '  ', null, undefined, 1]) {
+    assert.equal(snapshotAuthor([basePr, { ...basePr, author }]), null)
+  }
 })

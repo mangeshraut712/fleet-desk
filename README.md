@@ -44,7 +44,10 @@ npm run fetch:live
 
 `GITHUB_TOKEN` also works when `gh` is installed. The exporter makes read-only
 GraphQL requests, one per page of search results (`--page-size`, default 25),
-and writes only the local live-data file. It imports `src/config.ts` directly,
+plus a separate request for each additional page of labels when a PR has
+more than 30 labels. It reads all labels before applying exclusions. An
+incomplete label page stops the refresh and preserves the previous snapshot.
+The exporter writes only the local live-data file. It imports `src/config.ts` directly,
 so it needs a Node release that strips TypeScript types by default (22.18+ or
 23.6+; CI uses 24). It discovers
 open PRs matching `author:mangeshraut712` that the current GitHub credential can

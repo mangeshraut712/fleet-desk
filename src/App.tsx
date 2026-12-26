@@ -44,7 +44,8 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const path = mode === 'fixture' ? '/fixtures/prs.json' : '/fixtures/live-prs.json'
+    const file = mode === 'fixture' ? 'prs.json' : 'live-prs.json'
+    const path = `${import.meta.env.BASE_URL}fixtures/${file}`
     async function load() {
       setLoading(true); setError(null)
       try {

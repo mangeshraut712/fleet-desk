@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { parsePullRequestSnapshot, snapshotAuthor } from '../src/pr-helpers.ts'
 import { PAGE_SIZE, collectPulls, failedChecks, mapPull, orgAllowlist, parsePageSize, readOption, rollupFailingChecks, run } from './fetch-live-prs.mjs'
 
 function page(nodes, hasNextPage, endCursor) {
@@ -31,6 +32,20 @@ function pr(n, repo = 'example/project') {
     statusCheckRollup: { contexts: { nodes: [] } },
   }
 }
+
+test('the export does not attribute a missing author to the search filter', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-author-')), 'prs.json')
+  const known = { ...pr(1), author: { login: 'octocat' } }
+  for (const author of [null, {}, { login: null }]) {
+    const unknown = { ...pr(2), author }
+    run(['node', 'script', '--author', 'octocat', '--output', output],
+      () => page([known, unknown], false, null))
+    const rows = parsePullRequestSnapshot(JSON.parse(readFileSync(output, 'utf8')))
+    assert.equal(rows.length, 2)
+    assert.equal(snapshotAuthor(rows.slice(0, 1)), 'octocat')
+    assert.equal(snapshotAuthor(rows), null)
+  }
+})
 
 test('collectPulls walks every GraphQL search page past the 100-item cap', () => {
   const first = Array.from({ length: 100 }, (_, i) => pr(i + 1))

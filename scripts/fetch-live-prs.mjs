@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { fleetDeskConfig, isAllowlistedRepo } from '../src/config.ts'
 import { parsePullRequestSnapshot } from '../src/pr-helpers.ts'
 import { shouldSkipPullRequest } from '../src/skip-pr.js'
@@ -189,7 +190,7 @@ function withAllLabels(pr, runGraphql) {
 export function collectPulls(runGraphql) {
   const prs = []
   let cursor
-  const seen = new Set()
+  const seen = new Map()
   const seenCursors = new Set()
 
   for (;;) {
@@ -211,10 +212,18 @@ export function collectPulls(runGraphql) {
       if (!pr || typeof pr !== 'object' || !pr.repository?.nameWithOwner || typeof pr.number !== 'number') {
         continue
       }
-      const key = pr.url || `${pr.repository.nameWithOwner}#${pr.number}`
-      if (seen.has(key)) continue
-      seen.add(key)
+      // Search pages can overlap. Compare complete cards before exclusions so
+      // a later failure or blocking label cannot disappear behind a stale copy.
       const mapped = mapPull(withAllLabels(pr, runGraphql))
+      const key = `${mapped.repo.toLowerCase()}#${mapped.number}`
+      const previous = seen.get(key)
+      if (previous) {
+        if (!isDeepStrictEqual(previous, mapped)) {
+          throw new Error(`Conflicting duplicate pull request (${key}). Refresh the snapshot again.`)
+        }
+        continue
+      }
+      seen.set(key, mapped)
       if (shouldSkipPullRequest(mapped)) continue
       prs.push(mapped)
     }

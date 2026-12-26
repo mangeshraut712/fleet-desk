@@ -67,7 +67,7 @@ search with zero matches still writes an empty list.
 
 The board names the author only when all loaded cards share a known login. Filtering the board does not change that attribution. If GitHub omits a login, the exporter keeps the card and leaves its author blank. The `--author` option only filters the search.
 
-Each repository and PR number must appear only once. Fleet Desk rejects duplicates so conflicting rows cannot inflate filter counts.
+Each repository and PR number must appear only once in a snapshot. When GitHub search pages overlap, the exporter keeps one copy of identical cards. If the copies disagree, it stops before replacing the previous snapshot, even if a label would exclude one copy. Retry the refresh to fetch a consistent view.
 
 ## Actions
 

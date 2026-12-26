@@ -324,3 +324,37 @@ test('a broken label continuation never replaces a usable snapshot', () => {
     assert.equal(readFileSync(output, 'utf8'), previous)
   }
 })
+
+test('conflicting copies across search pages preserve the previous snapshot', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
+  const previous = JSON.stringify([mapPull(pr(99))])
+  const first = { ...pr(1), reviewDecision: 'APPROVED' }
+  const changed = {
+    ...first,
+    statusCheckRollup: {
+      state: 'FAILURE',
+      contexts: { nodes: [{ __typename: 'CheckRun', name: 'build', conclusion: 'FAILURE' }] },
+    },
+  }
+  for (const [a, b] of [[first, changed], [changed, first]]) {
+    writeFileSync(output, previous)
+    const runner = (cursor) => cursor ? page([b], false, null) : page([a], true, 'next')
+    assert.throws(() => run(['node', 'fetch-live-prs.mjs', '--output', output], runner), /conflicting/i)
+    assert.equal(readFileSync(output, 'utf8'), previous)
+  }
+})
+
+test('later label pages on a repeated PR cannot silently change its exclusion', () => {
+  const first = { ...pr(4, 'openai/example'), title: 'Create PR for tools' }
+  const second = { ...manyLabels(4, 'openai/example'), title: first.title }
+  const runner = (cursor, id) => {
+    if (id) return labelPage(id, ['collaborator-blocked'])
+    return cursor ? page([second], false, null) : page([first], true, 'next')
+  }
+  assert.throws(() => collectPulls(runner), /conflicting/i)
+})
+
+test('identical repeated results still produce a single card', () => {
+  const runner = (cursor) => cursor ? page([pr(1), pr(2)], false, null) : page([pr(1)], true, 'next')
+  assert.deepEqual(collectPulls(runner).map((row) => row.number), [1, 2])
+})

@@ -181,6 +181,31 @@ test('readOption supports inline --flag=value and rejects missing option values'
   assert.throws(() => readOption(['node', 'script', '--author='], '--author', 'default'), /Missing value for --author/)
 })
 
+test('ambiguous refresh options stop before fetching or replacing a snapshot', () => {
+  let calls = 0
+  for (const args of [
+    ['--ouput', 'report.json'],
+    ['--auther=octocat'],
+    ['--output', 'two', 'words.json'],
+    ['--output', 'one.json', '--output=two.json'],
+    ['--author=one', '--author', 'two'],
+    ['--page-size=10', '--page-size=20'],
+  ]) {
+    assert.throws(() => run(['node', 'script', ...args], () => {
+      calls++
+      throw new Error('Unexpected fetch')
+    }), /Unknown refresh option|Repeated refresh option|Unexpected positional argument/)
+  }
+  assert.equal(calls, 0)
+})
+
+test('a quoted output path can contain spaces and equals signs', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-path-')), 'two words=v1.json')
+  run(['node', 'script', '--author=octocat', '--output=' + output, '--page-size', '25'],
+    () => page([], false, null))
+  assert.deepEqual(JSON.parse(readFileSync(output, 'utf8')), [])
+})
+
 test('collectPulls surfaces GraphQL errors when data.search is absent', () => {
   assert.throws(
     () => collectPulls(() => JSON.stringify({ errors: [{ message: 'API rate limit exceeded' }] }), 'mangeshraut712'),

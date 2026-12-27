@@ -281,12 +281,14 @@ export function parsePageSize(raw, fallback = PAGE_SIZE) {
 function restoreSnapshotMode(fd, mode) {
   try {
     fchmodSync(fd, mode)
+    return mode
   } catch (error) {
     // Some writable mounts expose fixed modes. Accept their default only
     // when the owner can still read and update it and access never widens.
     if (!['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS'].includes(error.code)) throw error
     const actual = fstatSync(fd).mode & 0o777
     if ((actual & 0o600) !== 0o600 || (actual & ~mode) !== 0) throw error
+    return actual
   }
 }
 
@@ -309,11 +311,16 @@ function writeSnapshot(output, contents) {
     accessSync(target, constants.W_OK)
   }
   const staging = `${dirname(target)}${sep}.fleet-${randomUUID()}.tmp`
+  let lostSharedAccess = false
   const fd = openSync(staging, 'wx', 0o600)
   try {
     try {
       writeFileSync(fd, contents, 'utf8')
-      if (previous && process.platform !== 'win32') restoreSnapshotMode(fd, previous.mode & 0o777)
+      if (previous && process.platform !== 'win32') {
+        const mode = previous.mode & 0o777
+        const restored = restoreSnapshotMode(fd, mode)
+        lostSharedAccess = (mode & ~restored & 0o077) !== 0
+      }
       fsyncSync(fd)
     } finally {
       closeSync(fd)
@@ -322,6 +329,9 @@ function writeSnapshot(output, contents) {
   } catch (error) {
     unlinkSync(staging)
     throw error
+  }
+  if (lostSharedAccess) {
+    console.warn('Snapshot refreshed with reduced group or other access. Check that the board can still read it.')
   }
 }
 

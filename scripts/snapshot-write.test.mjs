@@ -106,6 +106,8 @@ test('a symlink loop fails without replacing either link', { skip: process.platf
 })
 
 for (const [code, mode, refresh] of [
+  ['EPERM', 0o600, true],
+  ['EPERM', 0o664, true],
   ['EPERM', 0o644, true],
   ['ENOTSUP', 0o640, true],
   ['EIO', 0o640, false],
@@ -117,6 +119,8 @@ for (const [code, mode, refresh] of [
       const output = join(dir, 'live.json')
       fs.writeFileSync(output, 'previous snapshot')
       fs.chmodSync(output, mode)
+      const warnings = []
+      t.mock.method(console, 'warn', message => warnings.push(message))
       const stub = t.mock.method(fs, 'fchmodSync', () => {
         throw Object.assign(new Error('mode restore failed'), { code })
       })
@@ -129,6 +133,12 @@ for (const [code, mode, refresh] of [
         syncBuiltinESMExports()
       }
       assert.deepEqual(fs.readdirSync(dir), ['live.json'])
+      if (refresh && mode !== 0o600) {
+        assert.equal(warnings.length, 1)
+        assert.match(warnings[0], /group or other access/)
+      } else {
+        assert.deepEqual(warnings, [])
+      }
       assert.equal(fs.statSync(output).mode & 0o777, refresh ? 0o600 : mode)
       fs.chmodSync(output, 0o600)
       assert.equal(fs.readFileSync(output, 'utf8'), refresh ? '[]\n' : 'previous snapshot')

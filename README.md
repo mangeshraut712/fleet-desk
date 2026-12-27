@@ -29,6 +29,12 @@ To check a nested build locally, run `npm run build -- --base=/fleet-desk/`
 and `npm run preview -- --base=/fleet-desk/`. Open the printed address
 with the `/fleet-desk/` path and confirm that Fixture mode shows PR cards.
 
+To check the narrow layout, open the fixture board at 320 pixels wide with
+a long repository name and a title containing a long identifier. Check that
+the card fits the page and the review dialog wraps the entire target. Only
+the command preview should need horizontal scrolling inside the dialog.
+Cancel without running the command.
+
 ## Data modes
 
 **Fixture** is the default. It reads `public/fixtures/prs.json`, which is part

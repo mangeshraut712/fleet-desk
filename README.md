@@ -101,6 +101,11 @@ npm run pr:action -- update-branch https://github.com/OWNER/REPO/pull/123
 npm run pr:action -- close-as-dupe https://github.com/OWNER/REPO/pull/123 https://github.com/OWNER/REPO/pull/456
 ```
 
+In Live mode with Dry run off, **Confirm & copy** copies the reviewed command
+for manual use. While the clipboard request is pending, Back and confirmation
+are disabled to prevent duplicate log entries. Escape dismisses the dialog
+without cancelling a copy already requested. If copying fails, use the action log.
+
 Review the printed commands first. Add `--execute` to the selected command only
 when you intend to mutate GitHub and have the necessary permission. A duplicate
 action comments with the winning PR URL before it closes the duplicate. The

@@ -81,3 +81,26 @@ test('a refresh keeps the existing snapshot mode under a stricter umask', { skip
   }
   assert.equal(fs.statSync(output).mode & 0o777, 0o640)
 })
+
+test('the first refresh follows relative and absolute links to a missing snapshot', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-write-'))
+  const output = join(dir, 'live.json')
+  const target = join(dir, 'snapshots', 'current.json')
+  fs.mkdirSync(join(dir, 'snapshots'))
+  fs.symlinkSync('snapshots/next.json', output)
+  fs.symlinkSync(target, join(dir, 'snapshots', 'next.json'))
+  assert.equal(exportEmpty(output).output, output)
+  assert.equal(fs.readFileSync(target, 'utf8'), '[]\n')
+  assert.equal(fs.readlinkSync(output), 'snapshots/next.json')
+  assert.equal(fs.readlinkSync(join(dir, 'snapshots', 'next.json')), target)
+})
+
+test('a symlink loop fails without replacing either link', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-write-'))
+  const output = join(dir, 'live.json')
+  fs.symlinkSync('next.json', output)
+  fs.symlinkSync('live.json', join(dir, 'next.json'))
+  assert.throws(() => exportEmpty(output), /loop|too many/i)
+  assert.equal(fs.readlinkSync(output), 'next.json')
+  assert.equal(fs.readlinkSync(join(dir, 'next.json')), 'live.json')
+})

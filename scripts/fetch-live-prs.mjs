@@ -9,9 +9,9 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   accessSync, closeSync, constants, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync,
-  realpathSync, renameSync, statSync, unlinkSync, writeFileSync,
+  readlinkSync, renameSync, unlinkSync, writeFileSync,
 } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, isAbsolute, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { fleetDeskConfig, isAllowlistedRepo } from '../src/config.ts'
@@ -282,14 +282,21 @@ function writeSnapshot(output, contents) {
   mkdirSync(dirname(output), { recursive: true })
   // Stage beside the actual target so a rename cannot cross filesystems or
   // replace a user-supplied symlink with a regular file.
-  const entry = lstatSync(output, { throwIfNoEntry: false })
-  const target = entry?.isSymbolicLink() ? realpathSync(output) : output
-  const previous = entry?.isSymbolicLink() ? statSync(target) : entry
+  let target = output
+  let previous = lstatSync(target, { throwIfNoEntry: false })
+  // A snapshot may not exist yet. Follow the links themselves and let
+  // the filesystem resolve parent components (including symlink/..).
+  for (let depth = 0; previous?.isSymbolicLink(); depth++) {
+    if (depth >= 40) throw new Error('Too many symbolic links in the snapshot path.')
+    const link = readlinkSync(target)
+    target = isAbsolute(link) ? link : `${dirname(target)}${sep}${link}`
+    previous = lstatSync(target, { throwIfNoEntry: false })
+  }
   if (previous) {
     if (!previous.isFile()) throw new Error('The snapshot output must be a regular file.')
     accessSync(target, constants.W_OK)
   }
-  const staging = resolve(dirname(target), `.fleet-${randomUUID()}.tmp`)
+  const staging = `${dirname(target)}${sep}.fleet-${randomUUID()}.tmp`
   const fd = openSync(staging, 'wx', 0o600)
   try {
     try {

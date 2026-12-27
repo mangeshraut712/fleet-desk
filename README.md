@@ -50,8 +50,8 @@ incomplete label page stops the refresh and preserves the previous snapshot.
 
 The exporter writes and flushes the new snapshot in the destination directory
 before replacing the previous file. If a write fails, the board can still read
-the last successful refresh. The directory must be writable. A symlink to an
-existing snapshot keeps pointing to its target. New files start with private
+the last successful refresh. The directory must be writable. An output symlink stays in place
+even when the first refresh creates its target. New files start with private
 permissions on POSIX systems. Refreshes retain the existing file mode.
 
 The exporter imports `src/config.ts` directly,

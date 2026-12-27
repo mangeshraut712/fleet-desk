@@ -91,7 +91,8 @@ export function readOption(argv, name, fallback) {
   return fallback
 }
 
-export function failedChecks(contexts = []) {
+export function failedChecks(contexts = [], unnamedLabel = 'Unnamed failing check') {
+  let unnamed = false
   const failed = new Set()
   const failedConclusions = new Set([
     'ACTION_REQUIRED',
@@ -104,37 +105,36 @@ export function failedChecks(contexts = []) {
 
   for (const check of contexts ?? []) {
     if (!check || typeof check !== 'object') continue
-    if (check.__typename === 'CheckRun' && failedConclusions.has(check.conclusion) && typeof check.name === 'string') {
-      failed.add(check.name)
+    let name
+    if (check.__typename === 'CheckRun' && failedConclusions.has(check.conclusion)) {
+      name = check.name
+    } else if (check.__typename === 'StatusContext' && ['ERROR', 'FAILURE'].includes(check.state)) {
+      name = check.context
+    } else {
+      continue
     }
-
-    if (check.__typename === 'StatusContext' && ['ERROR', 'FAILURE'].includes(check.state) && typeof check.context === 'string') {
-      failed.add(check.context)
-    }
+    if (typeof name === 'string' && name.trim()) failed.add(name)
+    else unnamed = true
   }
-
+  if (unnamed && failed.size === 0) failed.add(unnamedLabel)
   return [...failed]
 }
 
-/**
- * contexts(first: 100) is GitHub's cap, so a PR with more checks can have its
- * failures outside the page that was read. When the rollup says the PR failed
- * but no failing check was seen, report that instead of showing it as green.
- */
+// A failed rollup may have no usable failure name, even on the last
+// page. Keep the aggregate signal without inventing a specific job.
 export function rollupFailingChecks(rollup) {
   const contexts = rollup?.contexts
   const nodes = contexts?.nodes ?? []
-  const failing = failedChecks(nodes)
-  if (
-    failing.length === 0 &&
-    contexts?.pageInfo?.hasNextPage &&
-    ['ERROR', 'FAILURE'].includes(rollup?.state)
-  ) {
-    failing.push(
-      `check rollup ${rollup.state} (read ${nodes.length} of ${contexts.totalCount ?? 'more'} checks)`,
-    )
+  if (!['ERROR', 'FAILURE'].includes(rollup?.state)) return failedChecks(nodes)
+
+  const summary = `check rollup ${rollup.state}`
+  const failures = failedChecks(nodes, `${summary} (failure details unavailable)`)
+  if (failures.length) return failures
+  if (contexts?.pageInfo?.hasNextPage || nodes.length < contexts?.totalCount) {
+    return [`${summary} (read ${nodes.length} of ${contexts.totalCount ?? 'more'} checks)`]
   }
-  return failing
+  if (contexts?.totalCount === 0 && nodes.length === 0) return []
+  return [`${summary} (failure details unavailable)`]
 }
 
 export function mapPull(pr) {

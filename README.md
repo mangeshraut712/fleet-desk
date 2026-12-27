@@ -114,6 +114,10 @@ action comments with the winning PR URL before it closes the duplicate. The
 bridge rejects a PR used as its own duplicate and URLs with percent-encoded
 owner or repository names. It never force-pushes or deletes a branch.
 
+To check keyboard confirmation in Fixture mode, hold Enter on **Review
+command**. The command preview should stay open without a new log entry.
+Release Enter and press it again on **Confirm dry run** to log one entry.
+
 To preview opening a PR in the browser, run
 `npm run pr:action -- browse https://github.com/OWNER/REPO/pull/123`.
 The `web` alias works identically. Appending `--execute` opens the page via

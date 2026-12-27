@@ -131,7 +131,13 @@ function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" onKeyDown={(event) => {
+      // Holding Enter must not confirm the next stage or reopen a dismissed dialog.
+      if (event.key === 'Enter' && event.repeat && event.target instanceof HTMLButtonElement &&
+          event.target.closest('.card-actions, .modal-actions')) {
+        event.preventDefault()
+      }
+    }}>
       <header className="topbar">
         <div>
           <p className="eyebrow">PR watch board</p>

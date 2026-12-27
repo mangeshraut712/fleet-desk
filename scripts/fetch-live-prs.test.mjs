@@ -249,6 +249,28 @@ test('run preserves the previous snapshot on an incomplete search page', () => {
   }
 })
 
+test('a partial pull request cannot erase a snapshot or silently truncate a later page', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
+  const previous = JSON.stringify([mapPull(pr(99))])
+  writeFileSync(output, previous)
+  for (const row of [
+    { ...pr(2), repository: null },
+    { ...pr(2), repository: { nameWithOwner: '' } },
+    { ...pr(2), number: null },
+    { ...pr(2), number: '2' },
+    { ...pr(2), number: 0 },
+    { ...pr(2), number: Number.MAX_SAFE_INTEGER + 1 },
+    { ...pr(2), repository: { nameWithOwner: '   ' } },
+    { id: 'partial' },
+  ]) {
+    for (const laterPage of [false, true]) {
+      const runner = (cursor) => laterPage && !cursor ? page([pr(1)], true, 'c2') : page([row], false, null)
+      assert.throws(() => run(['node', 'script', '--output', output], runner), /incomplete pull request/i)
+      assert.equal(readFileSync(output, 'utf8'), previous)
+    }
+  }
+})
+
 test('an explicitly empty final page is a valid refresh', () => {
   assert.deepEqual(collectPulls(() => page([], false, null), 'dev'), [])
 })

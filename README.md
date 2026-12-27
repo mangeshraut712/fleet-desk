@@ -47,7 +47,14 @@ GraphQL requests, one per page of search results (`--page-size`, default 25),
 plus a separate request for each additional page of labels when a PR has
 more than 30 labels. It reads all labels before applying exclusions. An
 incomplete label page stops the refresh and preserves the previous snapshot.
-The exporter writes only the local live-data file. It imports `src/config.ts` directly,
+
+The exporter writes and flushes the new snapshot in the destination directory
+before replacing the previous file. If a write fails, the board can still read
+the last successful refresh. The directory must be writable. A symlink to an
+existing snapshot keeps pointing to its target. New files start with private
+permissions on POSIX systems. Refreshes retain the existing file mode.
+
+The exporter imports `src/config.ts` directly,
 so it needs a Node release that strips TypeScript types by default (22.18+ or
 23.6+; CI uses 24). It discovers
 open PRs matching `author:mangeshraut712` that the current GitHub credential can

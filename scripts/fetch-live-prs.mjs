@@ -6,7 +6,11 @@
  * calls GitHub's read-only GraphQL API.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import {
+  accessSync, closeSync, constants, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync,
+  realpathSync, renameSync, statSync, unlinkSync, writeFileSync,
+} from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
@@ -274,14 +278,41 @@ export function parsePageSize(raw, fallback = PAGE_SIZE) {
   return parsed
 }
 
+function writeSnapshot(output, contents) {
+  mkdirSync(dirname(output), { recursive: true })
+  // Stage beside the actual target so a rename cannot cross filesystems or
+  // replace a user-supplied symlink with a regular file.
+  const entry = lstatSync(output, { throwIfNoEntry: false })
+  const target = entry?.isSymbolicLink() ? realpathSync(output) : output
+  const previous = entry?.isSymbolicLink() ? statSync(target) : entry
+  if (previous) {
+    if (!previous.isFile()) throw new Error('The snapshot output must be a regular file.')
+    accessSync(target, constants.W_OK)
+  }
+  const staging = resolve(dirname(target), `.fleet-${randomUUID()}.tmp`)
+  const fd = openSync(staging, 'wx', 0o600)
+  try {
+    try {
+      writeFileSync(fd, contents, 'utf8')
+      if (previous && process.platform !== 'win32') fchmodSync(fd, previous.mode & 0o777)
+      fsyncSync(fd)
+    } finally {
+      closeSync(fd)
+    }
+    renameSync(staging, target)
+  } catch (error) {
+    unlinkSync(staging)
+    throw error
+  }
+}
+
 export function run(argv = process.argv, runGraphql) {
   const author = readOption(argv, '--author', 'mangeshraut712')
   const output = resolve(readOption(argv, '--output', defaultOutput))
   const pageSize = parsePageSize(readOption(argv, '--page-size', undefined))
   const prs = collectPulls(runGraphql ?? defaultGraphqlRunner(author, pageSize))
   parsePullRequestSnapshot(prs)
-  mkdirSync(dirname(output), { recursive: true })
-  writeFileSync(output, `${JSON.stringify(prs, null, 2)}\n`)
+  writeSnapshot(output, `${JSON.stringify(prs, null, 2)}\n`)
   return { output, count: prs.length }
 }
 

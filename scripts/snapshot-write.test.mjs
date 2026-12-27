@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { run } from './fetch-live-prs.mjs'
+
+function exportEmpty(output) {
+  return run(['node', 'fetch-live-prs.mjs', '--output', output], () =>
+    JSON.stringify({ data: { search: { nodes: [], pageInfo: { hasNextPage: false } } } }))
+}
+
+for (const existing of [true, false]) {
+  test(`a partial write ${existing ? 'preserves the previous snapshot' : 'leaves no first snapshot'}`, (t) => {
+    const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-write-'))
+    const output = join(dir, 'live.json')
+    if (existing) fs.writeFileSync(output, 'previous snapshot')
+    const write = fs.writeFileSync
+    const failure = new Error('disk full')
+    const stub = t.mock.method(fs, 'writeFileSync', (file, data, options) => {
+      write(file, data.slice(0, 1), options)
+      throw failure
+    })
+    syncBuiltinESMExports()
+    try {
+      assert.throws(() => exportEmpty(output), failure)
+    } finally {
+      stub.mock.restore()
+      syncBuiltinESMExports()
+    }
+    assert.deepEqual(fs.readdirSync(dir), existing ? ['live.json'] : [])
+    if (existing) assert.equal(fs.readFileSync(output, 'utf8'), 'previous snapshot')
+    assert.equal(exportEmpty(output).count, 0)
+    assert.equal(fs.readFileSync(output, 'utf8'), '[]\n')
+  })
+}
+
+test('a failed rename leaves the old snapshot and no staging file', (t) => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-write-'))
+  const output = join(dir, 'live.json')
+  fs.writeFileSync(output, 'previous snapshot')
+  const stub = t.mock.method(fs, 'renameSync', (source, destination) => {
+    assert.equal(destination, output)
+    assert.equal(fs.readFileSync(source, 'utf8'), '[]\n')
+    assert.equal(fs.readFileSync(output, 'utf8'), 'previous snapshot')
+    throw new Error('rename failed')
+  })
+  syncBuiltinESMExports()
+  try {
+    assert.throws(() => exportEmpty(output), /rename failed/)
+  } finally {
+    stub.mock.restore()
+    syncBuiltinESMExports()
+  }
+  assert.deepEqual(fs.readdirSync(dir), ['live.json'])
+  assert.equal(fs.readFileSync(output, 'utf8'), 'previous snapshot')
+})
+
+test('a symlink still points to the updated private snapshot', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-write-'))
+  const output = join(dir, 'live.json')
+  const target = join(dir, 'snapshot.json')
+  fs.writeFileSync(target, 'previous snapshot', { mode: 0o600 })
+  fs.symlinkSync('snapshot.json', output)
+  exportEmpty(output)
+  assert.equal(fs.readlinkSync(output), 'snapshot.json')
+  assert.equal(fs.readFileSync(target, 'utf8'), '[]\n')
+  assert.equal(fs.statSync(target).mode & 0o777, 0o600)
+})
+
+test('a refresh keeps the existing snapshot mode under a stricter umask', { skip: process.platform === 'win32' }, () => {
+  const output = join(fs.mkdtempSync(join(tmpdir(), 'fleet-write-')), 'live.json')
+  fs.writeFileSync(output, 'previous snapshot')
+  fs.chmodSync(output, 0o640)
+  const mask = process.umask(0o077)
+  try {
+    exportEmpty(output)
+  } finally {
+    process.umask(mask)
+  }
+  assert.equal(fs.statSync(output).mode & 0o777, 0o640)
+})

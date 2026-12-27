@@ -108,8 +108,20 @@ function render() {
     b.onclick = () => {
       selected = p;
       render();
-      if (innerWidth <= 780) $("#detail").scrollIntoView({ block: "center" });
-      else $("#list [aria-pressed=true]").focus({ preventScroll: true });
+      // Rendering replaces the selected button. Follow the details on
+      // stacked screens and keep the selected row focused on wider ones.
+      if (window.matchMedia("(max-width: 780px)").matches) {
+        const heading = $("#detail h2");
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+        const detail = $("#detail");
+        // Centering a tall panel would put its focused title above the viewport.
+        detail.scrollIntoView({
+          block: detail.offsetHeight > window.innerHeight ? "start" : "center",
+        });
+      } else {
+        $("#list [aria-pressed=true]").focus({ preventScroll: true });
+      }
     };
     $("#list").append(b);
   }

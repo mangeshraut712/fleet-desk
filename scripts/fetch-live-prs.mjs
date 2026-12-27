@@ -6,8 +6,12 @@
  * calls GitHub's read-only GraphQL API.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import {
+  accessSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync,
+  readlinkSync, renameSync, unlinkSync, writeFileSync,
+} from 'node:fs'
+import { dirname, isAbsolute, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { fleetDeskConfig, isAllowlistedRepo } from '../src/config.ts'
@@ -274,14 +278,70 @@ export function parsePageSize(raw, fallback = PAGE_SIZE) {
   return parsed
 }
 
+function restoreSnapshotMode(fd, mode) {
+  try {
+    fchmodSync(fd, mode)
+    return mode
+  } catch (error) {
+    // Some writable mounts expose fixed modes. Accept their default only
+    // when the owner can still read and update it and access never widens.
+    if (!['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS'].includes(error.code)) throw error
+    const actual = fstatSync(fd).mode & 0o777
+    if ((actual & 0o600) !== 0o600 || (actual & ~mode) !== 0) throw error
+    return actual
+  }
+}
+
+function writeSnapshot(output, contents) {
+  mkdirSync(dirname(output), { recursive: true })
+  // Stage beside the actual target so a rename cannot cross filesystems or
+  // replace a user-supplied symlink with a regular file.
+  let target = output
+  let previous = lstatSync(target, { throwIfNoEntry: false })
+  // A snapshot may not exist yet. Follow the links themselves and let
+  // the filesystem resolve parent components (including symlink/..).
+  for (let depth = 0; previous?.isSymbolicLink(); depth++) {
+    if (depth >= 40) throw new Error('Too many symbolic links in the snapshot path.')
+    const link = readlinkSync(target)
+    target = isAbsolute(link) ? link : `${dirname(target)}${sep}${link}`
+    previous = lstatSync(target, { throwIfNoEntry: false })
+  }
+  if (previous) {
+    if (!previous.isFile()) throw new Error('The snapshot output must be a regular file.')
+    accessSync(target, constants.W_OK)
+  }
+  const staging = `${dirname(target)}${sep}.fleet-${randomUUID()}.tmp`
+  let lostSharedAccess = false
+  const fd = openSync(staging, 'wx', 0o600)
+  try {
+    try {
+      writeFileSync(fd, contents, 'utf8')
+      if (previous && process.platform !== 'win32') {
+        const mode = previous.mode & 0o777
+        const restored = restoreSnapshotMode(fd, mode)
+        lostSharedAccess = (mode & ~restored & 0o077) !== 0
+      }
+      fsyncSync(fd)
+    } finally {
+      closeSync(fd)
+    }
+    renameSync(staging, target)
+  } catch (error) {
+    unlinkSync(staging)
+    throw error
+  }
+  if (lostSharedAccess) {
+    console.warn('Snapshot refreshed with reduced group or other access. Check that the board can still read it.')
+  }
+}
+
 export function run(argv = process.argv, runGraphql) {
   const author = readOption(argv, '--author', 'mangeshraut712')
   const output = resolve(readOption(argv, '--output', defaultOutput))
   const pageSize = parsePageSize(readOption(argv, '--page-size', undefined))
   const prs = collectPulls(runGraphql ?? defaultGraphqlRunner(author, pageSize))
   parsePullRequestSnapshot(prs)
-  mkdirSync(dirname(output), { recursive: true })
-  writeFileSync(output, `${JSON.stringify(prs, null, 2)}\n`)
+  writeSnapshot(output, `${JSON.stringify(prs, null, 2)}\n`)
   return { output, count: prs.length }
 }
 

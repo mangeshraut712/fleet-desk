@@ -47,7 +47,24 @@ GraphQL requests, one per page of search results (`--page-size`, default 25),
 plus a separate request for each additional page of labels when a PR has
 more than 30 labels. It reads all labels before applying exclusions. An
 incomplete label page stops the refresh and preserves the previous snapshot.
-The exporter writes only the local live-data file. It imports `src/config.ts` directly,
+
+The exporter writes and flushes the new snapshot in the destination directory
+before replacing the previous file. If a write fails, the board can still read
+the last successful refresh. The snapshot directory must allow staging and
+renaming files. If `--output` is a symlink, that means the target’s directory.
+The link stays in place even when the first refresh creates its target.
+
+Run the exporter and the board under the same account. The exporter should
+own the snapshot. Replacement creates a new file and does not copy ownership
+or custom access control lists (ACLs). New files start with private permissions
+on POSIX systems. Refreshes preserve existing permission bits where supported.
+On mounts that reject mode changes, the exporter accepts the staging file’s
+permissions only if the owner can read and write it and no new permission
+bits are set. This fallback can remove group or other access. The exporter
+warns after a successful refresh if that happens. Other mode errors leave
+the previous snapshot in place.
+
+The exporter imports `src/config.ts` directly,
 so it needs a Node release that strips TypeScript types by default (22.18+ or
 23.6+; CI uses 24). It discovers
 open PRs matching `author:mangeshraut712` that the current GitHub credential can

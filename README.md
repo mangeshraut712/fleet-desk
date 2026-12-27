@@ -17,7 +17,9 @@ To check keyboard navigation on the sample board, use a
 window up to 780 pixels wide. Select a request with Enter or Space. Focus
 moves to its title above the list. Press Tab to reach **Mark checked locally**.
 In wider windows, focus stays on the selected row so you can continue down
-the list.
+the list. Check that the focus outline remains visible on the active filter,
+on the last row, and before and after pressing **Mark checked locally**.
+If your browser skips buttons with Tab, use Option+Tab on macOS.
 
 [Sample requests](public/fixtures/prs.json) · [Filters](src/pr-helpers.ts) · [Collection policy](src/config.ts)
 

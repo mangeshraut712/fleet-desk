@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { parsePullRequestSnapshot, snapshotAuthor } from '../src/pr-helpers.ts'
+import { filters, parsePullRequestSnapshot, snapshotAuthor } from '../src/pr-helpers.ts'
 import { PAGE_SIZE, collectPulls, failedChecks, mapPull, orgAllowlist, parsePageSize, readOption, rollupFailingChecks, run } from './fetch-live-prs.mjs'
 
 function page(nodes, hasNextPage, endCursor) {
@@ -210,6 +210,28 @@ test('rollupFailingChecks keeps named failures and does not invent one when ever
   )
   assert.deepEqual(rollupFailingChecks({ state: 'SUCCESS', contexts: { totalCount: 140, pageInfo: { hasNextPage: true }, nodes: [] } }), [])
   assert.deepEqual(rollupFailingChecks(null), [])
+})
+
+test('a failed rollup with missing details cannot produce a ready card', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
+  const incomplete = [
+    null,
+    { totalCount: 1, nodes: [] },
+    { totalCount: 1, nodes: [null] },
+    { nodes: [{ __typename: 'StatusContext', state: 'ERROR' }] },
+    { nodes: [{ __typename: 'CheckRun', conclusion: 'FAILURE', name: '  ' }] },
+  ]
+  const pulls = incomplete.map((contexts, i) => ({
+    ...pr(i + 1),
+    reviewDecision: 'APPROVED',
+    statusCheckRollup: { state: i % 2 ? 'ERROR' : 'FAILURE', contexts },
+  }))
+  run(['node', 'fetch-live-prs.mjs', '--output', output], () => page(pulls, false, null))
+  const cards = parsePullRequestSnapshot(JSON.parse(readFileSync(output, 'utf8')))
+  const matching = (id) => cards.filter(filters.find((filter) => filter.id === id).matches)
+  assert.equal(matching('ready').length, 0)
+  assert.equal(matching('ci-red').length, pulls.length)
+  for (const card of cards) assert.match(card.failingChecks[0], /^check rollup (ERROR|FAILURE)/)
 })
 
 test('collectPulls skips non-PullRequest search nodes and tolerates null label or check entries', () => {

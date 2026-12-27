@@ -116,25 +116,20 @@ export function failedChecks(contexts = []) {
   return [...failed]
 }
 
-/**
- * contexts(first: 100) is GitHub's cap, so a PR with more checks can have its
- * failures outside the page that was read. When the rollup says the PR failed
- * but no failing check was seen, report that instead of showing it as green.
- */
+// A failed rollup may have no usable failure name, even on the last
+// page. Keep the aggregate signal without inventing a specific job.
 export function rollupFailingChecks(rollup) {
   const contexts = rollup?.contexts
   const nodes = contexts?.nodes ?? []
-  const failing = failedChecks(nodes)
-  if (
-    failing.length === 0 &&
-    contexts?.pageInfo?.hasNextPage &&
-    ['ERROR', 'FAILURE'].includes(rollup?.state)
-  ) {
-    failing.push(
-      `check rollup ${rollup.state} (read ${nodes.length} of ${contexts.totalCount ?? 'more'} checks)`,
-    )
+  const failing = failedChecks(nodes).filter((name) => name.trim())
+  if (failing.length || !['ERROR', 'FAILURE'].includes(rollup?.state)) return failing
+
+  const summary = `check rollup ${rollup.state}`
+  if (contexts?.pageInfo?.hasNextPage || nodes.length < contexts?.totalCount) {
+    return [`${summary} (read ${nodes.length} of ${contexts.totalCount ?? 'more'} checks)`]
   }
-  return failing
+  if (contexts?.totalCount === 0 && nodes.length === 0) return []
+  return [`${summary} (failure details unavailable)`]
 }
 
 export function mapPull(pr) {

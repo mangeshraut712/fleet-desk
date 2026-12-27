@@ -114,7 +114,11 @@ function render() {
         const heading = $("#detail h2");
         heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
-        $("#detail").scrollIntoView({ block: "center" });
+        const detail = $("#detail");
+        // Centering a tall panel would put its focused title above the viewport.
+        detail.scrollIntoView({
+          block: detail.offsetHeight > window.innerHeight ? "start" : "center",
+        });
       } else {
         $("#list [aria-pressed=true]").focus({ preventScroll: true });
       }

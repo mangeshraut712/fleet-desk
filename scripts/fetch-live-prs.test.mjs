@@ -328,6 +328,35 @@ test('run applies exclusions after reading later labels and keeps the search cur
   assert.deepEqual(rows[0].labels.slice(30), ['triage', 'ready'])
 })
 
+test('a complete search cannot hide incomplete labels for a single PR', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-labels-')), 'live-prs.json')
+  const previous = JSON.stringify([mapPull(pr(9))])
+  const pull = manyLabels(1, 'openai/example')
+  pull.title = 'Create PR for tools'
+  pull.labels.totalCount = 31
+  const first = JSON.parse(page([pull], false, null))
+  first.data.search.issueCount = 1
+  const refresh = (names, totalCount) => {
+    const last = JSON.parse(labelPage(pull.id, names))
+    last.data.node.labels.totalCount = totalCount
+    return run(['node', 'script', '--output', output], cursor => JSON.stringify(cursor ? last : first))
+  }
+  for (const [names, total] of [
+    [[], 31],
+    [['topic-0'], 31],
+    [['new', 'another'], 32],
+    [['new'], undefined],
+    [['new'], -1],
+  ]) {
+    writeFileSync(output, previous)
+    assert.throws(() => refresh(names, total), /label/i)
+    assert.equal(readFileSync(output, 'utf8'), previous)
+  }
+  assert.equal(refresh(['collaborator-blocked'], 31).count, 0)
+  assert.equal(refresh(['new'], 31).count, 1)
+  assert.equal(JSON.parse(readFileSync(output, 'utf8'))[0].labels.length, 31)
+})
+
 test('a broken label continuation never replaces a usable snapshot', () => {
   const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
   const previous = JSON.stringify([mapPull(pr(9), 'example')])
@@ -379,4 +408,41 @@ test('later label pages on a repeated PR cannot silently change its exclusion', 
 test('identical repeated results still produce a single card', () => {
   const runner = (cursor) => cursor ? page([pr(1), pr(2)], false, null) : page([pr(1)], true, 'next')
   assert.deepEqual(collectPulls(runner).map((row) => row.number), [1, 2])
+})
+
+function countedPage(issueCount, nodes, next = null) {
+  const response = JSON.parse(page(nodes, next !== null, next))
+  response.data.search.issueCount = issueCount
+  return JSON.stringify(response)
+}
+
+test('a short final page cannot replace the last snapshot when GitHub reports more matches', () => {
+  const output = join(mkdtempSync(join(tmpdir(), 'fleet-count-')), 'live.json')
+  const previous = JSON.stringify([mapPull(pr(99))])
+  for (const pages of [
+    [countedPage(1, [])],
+    [countedPage(3, [pr(1), pr(2)], 'next'), countedPage(3, [pr(2)])],
+    [countedPage(2, [pr(1)], 'next'), countedPage(1, [pr(1)])],
+    [countedPage(0, [pr(1)])],
+    [countedPage(null, [])],
+    [countedPage(1, [pr(1)], 'next'), page([], false, null)],
+  ]) {
+    writeFileSync(output, previous)
+    const runner = (cursor) => pages[cursor ? 1 : 0]
+    assert.throws(() => run(['node', 'script', '--output', output], runner), /search total/i)
+    assert.equal(readFileSync(output, 'utf8'), previous)
+  }
+})
+
+test('count unique results before filtering out deliberate exclusions', () => {
+  const excluded = { ...pr(2, 'example/pyrefly'), title: 'fixture-stub vanity' }
+  const runner = (cursor) => cursor
+    ? countedPage(2, [pr(1), excluded])
+    : countedPage(2, [pr(1)], 'next')
+  assert.deepEqual(collectPulls(runner).map((row) => row.number), [1])
+  assert.deepEqual(collectPulls(() => countedPage(0, [])), [])
+})
+
+test('live search pages must report their total', () => {
+  assert.throws(() => collectPulls(() => page([], false, null), { requireTotal: true }), /search total/i)
 })

@@ -141,6 +141,16 @@ export function rollupFailingChecks(rollup) {
   return [`${summary} (failure details unavailable)`]
 }
 
+function hasPendingChecks(rollup) {
+  if (['PENDING', 'EXPECTED'].includes(rollup?.state)) return true
+  // One job can already have failed while another is still running.
+  return (rollup?.contexts?.nodes ?? []).some((check) =>
+    (check?.__typename === 'StatusContext' && ['PENDING', 'EXPECTED'].includes(check.state)) ||
+    (check?.__typename === 'CheckRun' &&
+      ['REQUESTED', 'WAITING', 'PENDING', 'QUEUED', 'IN_PROGRESS'].includes(check.status)),
+  )
+}
+
 export function mapPull(pr) {
   return {
     number: pr.number,
@@ -151,6 +161,7 @@ export function mapPull(pr) {
     mergeable: pr.mergeable ?? 'UNKNOWN',
     mergeStateStatus: pr.mergeStateStatus ?? 'UNKNOWN',
     reviewDecision: pr.reviewDecision ?? 'PENDING',
+    checksPending: hasPendingChecks(pr.statusCheckRollup),
     failingChecks: rollupFailingChecks(pr.statusCheckRollup),
     labels: (pr.labels?.nodes ?? [])
       .filter((label) => typeof label?.name === 'string')

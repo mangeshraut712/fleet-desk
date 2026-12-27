@@ -76,7 +76,12 @@ const $ = (s) => document.querySelector(s),
   checked = new Set();
 let filter = 0,
   selected = rows[0];
+function requestLabel(p) {
+  return `${p.repo} #${p.number}`;
+}
+
 function render() {
+  const query = $("input").value.trim().toLowerCase();
   const matches = rows.filter(
     (p) =>
       [
@@ -85,9 +90,8 @@ function render() {
         p.reviewDecision === "APPROVED",
         p.reviewDecision !== "APPROVED",
       ][filter] &&
-      (p.repo + " " + p.title + " " + p.number)
-        .toLowerCase()
-        .includes($("input").value.trim().toLowerCase()),
+      (requestLabel(p).toLowerCase().includes(query) ||
+        `${p.repo} ${p.title} ${p.number}`.toLowerCase().includes(query)),
   );
   if (!matches.includes(selected)) selected = matches[0];
   document
@@ -104,7 +108,7 @@ function render() {
         : p.reviewDecision === "CHANGES_REQUESTED"
           ? "Changes"
           : "Review";
-    b.innerHTML = `<span><small>${p.repo} #${p.number}</small>${checked.has(p) ? "✓ " : ""}${p.title}</span><em class="${label === "Approved" ? "ok" : ""}">${label}</em>`;
+    b.innerHTML = `<span><small>${requestLabel(p)}</small>${checked.has(p) ? "✓ " : ""}${p.title}</span><em class="${label === "Approved" ? "ok" : ""}">${label}</em>`;
     b.onclick = () => {
       selected = p;
       render();

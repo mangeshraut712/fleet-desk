@@ -8,6 +8,11 @@ dry-run action works without GitHub credentials or network access.
 
 Filter for failed checks, inspect an item and mark it checked locally. The public board reads sample records and never writes to GitHub.
 
+To check search on the sample board, paste `facebook/react #41209` or
+`#41209`. Both should show the same request. Select **Failing checks** and
+search for `microsoft/vscode #78142`. That request should appear only after
+you switch back to **All**.
+
 To check keyboard navigation on the sample board, use a
 window up to 780 pixels wide. Select a request with Enter or Space. Focus
 moves to its title above the list. Press Tab to reach **Mark checked locally**.

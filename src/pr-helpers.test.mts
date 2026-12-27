@@ -236,3 +236,9 @@ test('the board only attributes a snapshot to a single known author', () => {
     assert.equal(snapshotAuthor([basePr, { ...basePr, author }]), null)
   }
 })
+
+test('pending check flags are optional for legacy snapshots and must be boolean when present', () => {
+  assert.equal(isPullRequest(basePr), true)
+  assert.equal(isPullRequest({ ...basePr, checksPending: false }), true)
+  assert.equal(isPullRequest({ ...basePr, checksPending: 'false' }), false)
+})

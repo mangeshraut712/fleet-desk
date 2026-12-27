@@ -11,6 +11,7 @@ export type PullRequest = {
   mergeable: Mergeable
   mergeStateStatus: MergeState
   reviewDecision: string | null
+  checksPending?: boolean
   failingChecks: string[]
   labels: string[]
   updatedAt: string
@@ -27,7 +28,7 @@ export const filters: Array<{ id: FilterId; label: string; matches: (pr: PullReq
   { id: 'ci-red', label: 'CI-red', matches: (pr) => pr.failingChecks.length > 0 },
   { id: 'dirty', label: 'CONFLICTING / DIRTY', matches: (pr) => pr.mergeStateStatus === 'DIRTY' || pr.mergeable === false || pr.mergeable === 'CONFLICTING' },
   { id: 'review-blocked', label: 'review-BLOCKED', matches: (pr) => pr.reviewDecision === 'CHANGES_REQUESTED' || pr.reviewDecision === 'REVIEW_REQUIRED' },
-  { id: 'ready', label: 'CLEAN / APPROVED', matches: (pr) => pr.mergeStateStatus === 'CLEAN' && pr.reviewDecision === 'APPROVED' && isMergeable(pr) && pr.failingChecks.length === 0 },
+  { id: 'ready', label: 'CLEAN / APPROVED', matches: (pr) => pr.mergeStateStatus === 'CLEAN' && pr.reviewDecision === 'APPROVED' && isMergeable(pr) && !pr.checksPending && pr.failingChecks.length === 0 },
 ]
 
 export function isPullRequest(value: unknown): value is PullRequest {
@@ -46,6 +47,7 @@ export function isPullRequest(value: unknown): value is PullRequest {
     typeof pr.mergeStateStatus === 'string' &&
     (typeof pr.reviewDecision === 'string' || pr.reviewDecision === null) &&
     typeof pr.updatedAt === 'string' &&
+    (pr.checksPending === undefined || typeof pr.checksPending === 'boolean') &&
     Array.isArray(pr.failingChecks) && pr.failingChecks.every((check) => typeof check === 'string') &&
     Array.isArray(pr.labels) && pr.labels.every((label) => typeof label === 'string')
   )

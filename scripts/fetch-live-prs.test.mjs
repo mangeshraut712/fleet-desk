@@ -192,6 +192,41 @@ test('collectPulls surfaces GraphQL errors when data.search is absent', () => {
   )
 })
 
+test('unfinished checks stay out of ready without becoming failed checks', () => {
+  const ready = filters.find((filter) => filter.id === 'ready')
+  const red = filters.find((filter) => filter.id === 'ci-red')
+  const pull = { ...pr(1), reviewDecision: 'APPROVED' }
+  const pending = { __typename: 'CheckRun', status: 'IN_PROGRESS', conclusion: null, name: 'lint' }
+  const failed = { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'FAILURE', name: 'unit' }
+  for (const rollup of [
+    { state: 'PENDING' },
+    { state: 'EXPECTED' },
+    { contexts: { nodes: [pending] } },
+    { contexts: { nodes: [{ __typename: 'StatusContext', state: 'PENDING' }] } },
+  ]) {
+    const rows = collectPulls(() => page([{ ...pull, statusCheckRollup: rollup }], false, null))
+    const [row] = parsePullRequestSnapshot(JSON.parse(JSON.stringify(rows)))
+    assert.equal(ready.matches(row), false)
+    assert.equal(red.matches(row), false)
+    assert.equal(row.checksPending, true)
+  }
+  const mixed = mapPull({ ...pull, statusCheckRollup: { state: 'FAILURE', contexts: { nodes: [pending, failed] } } })
+  assert.equal(mixed.checksPending, true)
+  assert.deepEqual(mixed.failingChecks, ['unit'])
+  assert.equal(red.matches(mixed), true)
+  for (const rollup of [null, { state: 'SUCCESS' }, { contexts: { nodes: [{ ...pending, status: 'COMPLETED', conclusion: 'SKIPPED' }] } }]) {
+    assert.equal(ready.matches(mapPull({ ...pull, statusCheckRollup: rollup })), true)
+  }
+})
+
+test('a status change during pagination is a conflicting duplicate', () => {
+  const pull = { ...pr(1), reviewDecision: 'APPROVED' }
+  const runner = (cursor) => cursor
+    ? page([{ ...pull, statusCheckRollup: { state: 'PENDING' } }], false, null)
+    : page([{ ...pull, statusCheckRollup: { state: 'SUCCESS' } }], true, 'second')
+  assert.throws(() => collectPulls(runner), /Conflicting duplicate/)
+})
+
 test('rollupFailingChecks flags a failed rollup whose failing check is past the first 100 contexts', () => {
   const passing = Array.from({ length: 100 }, (_, i) => ({ __typename: 'CheckRun', name: `job-${i}`, status: 'COMPLETED', conclusion: 'SUCCESS' }))
   const rollup = { state: 'FAILURE', contexts: { totalCount: 140, pageInfo: { hasNextPage: true }, nodes: passing } }

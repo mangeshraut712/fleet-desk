@@ -83,6 +83,11 @@ or number, or the board cannot load the collected rows, the exporter stops
 before replacing the previous snapshot. A complete search with zero matches
 still writes an empty list.
 
+When the exporter sees a pending rollup or unfinished job, the card shows
+**Checks pending** and stays out of CLEAN / APPROVED. A failed check on that
+same card still appears in CI-red. Refresh older snapshots to include pending
+status.
+
 If GitHub reports a failed check rollup but omits the failing job’s name or details, the exporter shows the rollup in CI-red. An explicitly failed check without a name still appears in CI-red even if the overall status is pending or successful. A response confirming zero checks still leaves the check list empty.
 
 The board names the author only when all loaded cards share a known login. Filtering the board does not change that attribution. If GitHub omits a login, the exporter keeps the card and leaves its author blank. The `--author` option only filters the search.

@@ -105,6 +105,8 @@ In Live mode with Dry run off, **Confirm & copy** copies the reviewed command
 for manual use. While the clipboard request is pending, Back and confirmation
 are disabled to prevent duplicate log entries. Escape dismisses the dialog
 without cancelling a copy already requested. If copying fails, use the action log.
+A delayed result names the original repository and PR. If you confirm another
+action first, its notification takes priority and both actions remain logged.
 
 Review the printed commands first. Add `--execute` to the selected command only
 when you intend to mutate GitHub and have the necessary permission. A duplicate

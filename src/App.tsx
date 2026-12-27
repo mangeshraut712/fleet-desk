@@ -36,6 +36,7 @@ function App() {
   const [toast, setToast] = useState<string | null>(null)
   const actionDialog = useRef<HTMLDialogElement>(null)
   const actionTrigger = useRef<HTMLButtonElement>(null)
+  const latestConfirmation = useRef(0)
   const copyingDialog = useRef<HTMLDialogElement | null>(null)
   const [copying, setCopying] = useState(false)
   const hasPending = pending !== null
@@ -108,14 +109,22 @@ function App() {
     const dialog = actionDialog.current
     if (!dialog || copyingDialog.current === dialog) return
     const actionCommand = commandFor(pending, winningUrl.trim(), !dryRun)
+    const confirmation = ++latestConfirmation.current
     if (dryRun) {
       addLog('dry-run', `Would run: ${actionCommand}`); setToast('Dry run logged. No GitHub state changed.')
     } else {
       // Guard repeated activation even before React renders the disabled button.
       copyingDialog.current = dialog
       setCopying(true)
-      try { await navigator.clipboard.writeText(actionCommand); setToast('Command copied. It still needs to be run manually in a reviewed shell.') }
-      catch { setToast('Command logged. Copy it from the action log to run manually.') }
+      const target = `${pending.pr.repo}#${pending.pr.number}`
+      let message: string
+      try {
+        await navigator.clipboard.writeText(actionCommand)
+        message = `Command copied for ${target}. It still needs to be run manually in a reviewed shell.`
+      } catch {
+        message = `Command logged for ${target}. Copy it from the action log to run manually.`
+      }
+      if (confirmation === latestConfirmation.current) setToast(message)
       addLog('handoff', `Approved for manual execution: ${actionCommand}`)
     }
     if (dialog?.open && actionDialog.current === dialog) closeAction()

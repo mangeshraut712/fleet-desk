@@ -346,7 +346,25 @@ function writeSnapshot(output, contents) {
   }
 }
 
+// A typo in --output must not silently select the default live snapshot.
+function validateRefreshOptions(argv) {
+  const seen = new Set()
+  const start = argv[0]?.startsWith('-') ? 0 : argv[1]?.startsWith('-') ? 1 : 2
+  for (let i = start; i < argv.length; i++) {
+    const arg = argv[i]
+    const [name] = arg.split('=', 1)
+    if (!arg.startsWith('-')) throw new Error('Unexpected positional argument. Quote paths containing spaces.')
+    if (!['--author', '--output', '--page-size'].includes(name)) {
+      throw new Error('Unknown refresh option. Use --author, --output or --page-size.')
+    }
+    if (seen.has(name)) throw new Error(`Repeated refresh option: ${name}.`)
+    seen.add(name)
+    if (arg === name) i++ // readOption validates the separate value below.
+  }
+}
+
 export function run(argv = process.argv, runGraphql) {
+  validateRefreshOptions(argv)
   const author = readOption(argv, '--author', 'mangeshraut712')
   const output = resolve(readOption(argv, '--output', defaultOutput))
   const pageSize = parsePageSize(readOption(argv, '--page-size', undefined))

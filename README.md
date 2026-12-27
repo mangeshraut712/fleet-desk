@@ -80,6 +80,10 @@ see. Use a different author or output file if needed:
 node scripts/fetch-live-prs.mjs --author octocat --output /tmp/octocat-prs.json
 ```
 
+Use each of `--author`, `--output` and `--page-size` at most once. Quote
+paths containing spaces. The exporter rejects unknown flags, repeated
+options and stray arguments before fetching or writing a snapshot.
+
 If no live-data file has been generated, Live mode explains how to create one
 and leaves the checked-in fixture unchanged. The board’s “loaded in this tab”
 time records when the browser read the file, not when GitHub data was collected.

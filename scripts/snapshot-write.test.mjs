@@ -104,3 +104,33 @@ test('a symlink loop fails without replacing either link', { skip: process.platf
   assert.equal(fs.readlinkSync(output), 'next.json')
   assert.equal(fs.readlinkSync(join(dir, 'next.json')), 'live.json')
 })
+
+for (const [code, mode, refresh] of [
+  ['EPERM', 0o644, true],
+  ['ENOTSUP', 0o640, true],
+  ['EIO', 0o640, false],
+  ['EPERM', 0o200, false],
+]) {
+  test(`mode restore ${code} on ${mode.toString(8)} ${refresh ? 'allows a private refresh' : 'keeps the original'}`,
+    { skip: process.platform === 'win32' }, (t) => {
+      const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-write-'))
+      const output = join(dir, 'live.json')
+      fs.writeFileSync(output, 'previous snapshot')
+      fs.chmodSync(output, mode)
+      const stub = t.mock.method(fs, 'fchmodSync', () => {
+        throw Object.assign(new Error('mode restore failed'), { code })
+      })
+      syncBuiltinESMExports()
+      try {
+        if (refresh) exportEmpty(output)
+        else assert.throws(() => exportEmpty(output), { code })
+      } finally {
+        stub.mock.restore()
+        syncBuiltinESMExports()
+      }
+      assert.deepEqual(fs.readdirSync(dir), ['live.json'])
+      assert.equal(fs.statSync(output).mode & 0o777, refresh ? 0o600 : mode)
+      fs.chmodSync(output, 0o600)
+      assert.equal(fs.readFileSync(output, 'utf8'), refresh ? '[]\n' : 'previous snapshot')
+    })
+}

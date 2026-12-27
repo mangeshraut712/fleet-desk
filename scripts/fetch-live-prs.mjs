@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
-  accessSync, closeSync, constants, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync,
+  accessSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync,
   readlinkSync, renameSync, unlinkSync, writeFileSync,
 } from 'node:fs'
 import { dirname, isAbsolute, resolve, sep } from 'node:path'
@@ -278,6 +278,18 @@ export function parsePageSize(raw, fallback = PAGE_SIZE) {
   return parsed
 }
 
+function restoreSnapshotMode(fd, mode) {
+  try {
+    fchmodSync(fd, mode)
+  } catch (error) {
+    // Some writable mounts expose fixed modes. Accept their default only
+    // when the owner can still read and update it and access never widens.
+    if (!['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS'].includes(error.code)) throw error
+    const actual = fstatSync(fd).mode & 0o777
+    if ((actual & 0o600) !== 0o600 || (actual & ~mode) !== 0) throw error
+  }
+}
+
 function writeSnapshot(output, contents) {
   mkdirSync(dirname(output), { recursive: true })
   // Stage beside the actual target so a rename cannot cross filesystems or
@@ -301,7 +313,7 @@ function writeSnapshot(output, contents) {
   try {
     try {
       writeFileSync(fd, contents, 'utf8')
-      if (previous && process.platform !== 'win32') fchmodSync(fd, previous.mode & 0o777)
+      if (previous && process.platform !== 'win32') restoreSnapshotMode(fd, previous.mode & 0o777)
       fsyncSync(fd)
     } finally {
       closeSync(fd)

@@ -52,7 +52,10 @@ The exporter writes and flushes the new snapshot in the destination directory
 before replacing the previous file. If a write fails, the board can still read
 the last successful refresh. The directory must be writable. An output symlink stays in place
 even when the first refresh creates its target. New files start with private
-permissions on POSIX systems. Refreshes retain the existing file mode.
+permissions on POSIX systems. Refreshes preserve the existing permission bits where supported.
+On mounts that reject mode changes, the exporter accepts the staging file’s
+permissions only if the owner can read and write it and no new permission
+bits are set. Other mode errors leave the previous snapshot in place.
 
 The exporter imports `src/config.ts` directly,
 so it needs a Node release that strips TypeScript types by default (22.18+ or

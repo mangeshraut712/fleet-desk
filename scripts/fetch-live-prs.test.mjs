@@ -212,6 +212,20 @@ test('rollupFailingChecks keeps named failures and does not invent one when ever
   assert.deepEqual(rollupFailingChecks(null), [])
 })
 
+test('explicit failures without a name stay visible under any aggregate state', () => {
+  const blank = { __typename: 'CheckRun', name: '  ', conclusion: 'FAILURE' }
+  const missing = { __typename: 'StatusContext', state: 'ERROR' }
+  for (const state of ['SUCCESS', 'PENDING', undefined]) {
+    for (const nodes of [[blank], [missing], [blank, missing]]) {
+      const rollup = { state, contexts: { nodes } }
+      assert.deepEqual(rollupFailingChecks(rollup), ['Unnamed failing check'])
+    }
+    const named = { ...blank, name: 'build' }
+    assert.deepEqual(rollupFailingChecks({ state, contexts: { nodes: [blank, named] } }), ['build'])
+    assert.deepEqual(rollupFailingChecks({ state, contexts: { nodes: [{ ...blank, conclusion: 'SUCCESS' }] } }), [])
+  }
+})
+
 test('a failed rollup with missing details cannot produce a ready card', () => {
   const output = join(mkdtempSync(join(tmpdir(), 'fleet-desk-')), 'live-prs.json')
   const incomplete = [

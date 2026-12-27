@@ -91,7 +91,8 @@ export function readOption(argv, name, fallback) {
   return fallback
 }
 
-export function failedChecks(contexts = []) {
+export function failedChecks(contexts = [], unnamedLabel = 'Unnamed failing check') {
+  let unnamed = false
   const failed = new Set()
   const failedConclusions = new Set([
     'ACTION_REQUIRED',
@@ -104,15 +105,18 @@ export function failedChecks(contexts = []) {
 
   for (const check of contexts ?? []) {
     if (!check || typeof check !== 'object') continue
-    if (check.__typename === 'CheckRun' && failedConclusions.has(check.conclusion) && typeof check.name === 'string') {
-      failed.add(check.name)
+    let name
+    if (check.__typename === 'CheckRun' && failedConclusions.has(check.conclusion)) {
+      name = check.name
+    } else if (check.__typename === 'StatusContext' && ['ERROR', 'FAILURE'].includes(check.state)) {
+      name = check.context
+    } else {
+      continue
     }
-
-    if (check.__typename === 'StatusContext' && ['ERROR', 'FAILURE'].includes(check.state) && typeof check.context === 'string') {
-      failed.add(check.context)
-    }
+    if (typeof name === 'string' && name.trim()) failed.add(name)
+    else unnamed = true
   }
-
+  if (unnamed && failed.size === 0) failed.add(unnamedLabel)
   return [...failed]
 }
 
@@ -121,10 +125,11 @@ export function failedChecks(contexts = []) {
 export function rollupFailingChecks(rollup) {
   const contexts = rollup?.contexts
   const nodes = contexts?.nodes ?? []
-  const failing = failedChecks(nodes).filter((name) => name.trim())
-  if (failing.length || !['ERROR', 'FAILURE'].includes(rollup?.state)) return failing
+  if (!['ERROR', 'FAILURE'].includes(rollup?.state)) return failedChecks(nodes)
 
   const summary = `check rollup ${rollup.state}`
+  const failures = failedChecks(nodes, `${summary} (failure details unavailable)`)
+  if (failures.length) return failures
   if (contexts?.pageInfo?.hasNextPage || nodes.length < contexts?.totalCount) {
     return [`${summary} (read ${nodes.length} of ${contexts.totalCount ?? 'more'} checks)`]
   }

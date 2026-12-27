@@ -209,8 +209,12 @@ export function collectPulls(runGraphql) {
     }
     for (const pr of search.nodes) {
       // GitHub's search union serializes non-PullRequest matches as empty objects {}.
-      if (!pr || typeof pr !== 'object' || !pr.repository?.nameWithOwner || typeof pr.number !== 'number') {
-        continue
+      if (pr === null || (typeof pr === 'object' && !Array.isArray(pr) && Object.keys(pr).length === 0)) continue
+      // A populated result is part of this snapshot. Dropping it would make
+      // an incomplete refresh look like a smaller (or empty) queue.
+      const repo = pr.repository?.nameWithOwner
+      if (typeof repo !== 'string' || !repo.trim() || !Number.isSafeInteger(pr.number) || pr.number < 1) {
+        throw new Error('GitHub returned an incomplete pull request. Expected a repository and PR number.')
       }
       // Search pages can overlap. Compare complete cards before exclusions so
       // a later failure or blocking label cannot disappear behind a stale copy.

@@ -61,9 +61,10 @@ If no live-data file has been generated, Live mode explains how to create one
 and leaves the checked-in fixture unchanged. The board’s “loaded in this tab”
 time records when the browser read the file, not when GitHub data was collected.
 Run `npm run fetch:live` again to refresh the live snapshot. If a search page
-lacks its results or pagination flag, or the board cannot load the collected
-rows, the exporter stops before replacing the previous snapshot. A complete
-search with zero matches still writes an empty list.
+lacks its results or pagination flag, a pull request is missing its repository
+or number, or the board cannot load the collected rows, the exporter stops
+before replacing the previous snapshot. A complete search with zero matches
+still writes an empty list.
 
 The board names the author only when all loaded cards share a known login. Filtering the board does not change that attribution. If GitHub omits a login, the exporter keeps the card and leaves its author blank. The `--author` option only filters the search.
 

@@ -109,6 +109,7 @@ export function formatTime(value: string): string {
   return Number.isNaN(date.valueOf())
     ? value
     : new Intl.DateTimeFormat(undefined, {
+        year: 'numeric',
         month: 'short',
         day: 'numeric',
         hour: 'numeric',

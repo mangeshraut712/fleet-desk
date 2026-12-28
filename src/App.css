@@ -27,10 +27,11 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 .filter-help { margin-bottom: 0; font-size: .84rem; }
 .clear-filters { border: 0; padding: 4px 0; color: var(--accent-deep); background: transparent; font-size: .8rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .filter-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin-top: 18px; }
-.filter-chip { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; color: var(--ink); background: var(--paper); font-family: var(--font-mono); font-size: .73rem; font-weight: 700; text-align: left; }
+.filter-chip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; color: var(--ink); background: var(--paper); font-family: var(--font-mono); font-size: .73rem; font-weight: 700; text-align: left; }
 .filter-chip:hover { border-color: var(--accent); }
 .filter-chip.selected { border-color: var(--ink); color: var(--paper); background: var(--ink); }
-.filter-chip strong { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 999px; color: var(--ink); background: var(--wash); }
+.filter-chip span { overflow-wrap: anywhere; }
+.filter-chip strong { display: grid; min-width: 22px; min-height: 22px; padding: 0 .25em; margin-left: auto; place-items: center; border-radius: 999px; color: var(--ink); background: var(--wash); }
 .filter-chip.selected strong { background: var(--paper); }
 .list-heading { justify-content: space-between; gap: 16px; margin: 42px 2px 12px; }
 .list-heading .muted { margin-bottom: 0; font-size: .8rem; }

@@ -43,6 +43,11 @@ To check a nested build locally, run `npm run build -- --base=/fleet-desk/`
 and `npm run preview -- --base=/fleet-desk/`. Open the printed address
 with the `/fleet-desk/` path and confirm that Fixture mode shows PR cards.
 
+To check the queue filters, set text size to 200% at 414 and 901 pixels
+wide. Each count should stay inside its button, including when the label
+wraps. Select **CONFLICTING / DIRTY** and check that the count remains
+readable against its badge.
+
 To check the narrow layout, open the fixture board at 320 pixels wide with
 a long repository name and a title containing a long identifier. Check that
 the card fits the page and the review dialog wraps the entire target. Only

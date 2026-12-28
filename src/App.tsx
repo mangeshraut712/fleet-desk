@@ -5,6 +5,7 @@ import { isWinningPullUrl, isWinningPullUrlForTarget } from './pull-url.ts'
 import {
   filters,
   snapshotAuthor,
+  cardControlName,
   parsePullRequestSnapshot,
   isMergeable,
   mergeableText,
@@ -238,14 +239,14 @@ function App() {
         {!loading && !error && visible.map((pr) => (
           <article className="pr-card" key={`${pr.repo}-${pr.number}`}>
             <div className="pr-main">
-              <div className="pr-title-row"><span className="pr-number">#{pr.number}</span><a href={pr.url} target="_blank" rel="noreferrer" className="pr-title">{pr.title}<span className="external-mark" aria-hidden="true">↗</span></a></div>
+              <div className="pr-title-row"><span className="pr-number">#{pr.number}</span><a href={pr.url} target="_blank" rel="noreferrer" className="pr-title" aria-label={cardControlName(pr, pr.title)}>{pr.title.trim() || 'Pull request'}<span className="external-mark" aria-hidden="true">↗</span></a></div>
               <div className="pr-context"><code>{pr.repo}</code><span className={pr.orgAllowlisted ? 'allowlisted' : 'outside-allowlist'}>{pr.orgAllowlisted ? 'allowlisted org' : 'outside allowlist'}</span><span>updated {formatTime(pr.updatedAt)}</span></div>
               <div className="status-row" aria-label={`Status for PR ${pr.number}`}><span className={`status-pill ${isMergeable(pr) ? 'good' : pr.mergeable === 'UNKNOWN' || pr.mergeable === null ? 'warn' : 'bad'}`}>{mergeableText(pr)}</span><span className={`status-pill ${stateTone(pr.mergeStateStatus)}`}>{pr.mergeStateStatus.toLowerCase()}</span><span className={`status-pill ${pr.reviewDecision === 'APPROVED' ? 'good' : pr.reviewDecision === 'CHANGES_REQUESTED' ? 'bad' : 'neutral'}`}>{reviewText(pr.reviewDecision)}</span></div>
               <div className="detail-row"><div className="checks"><span className="detail-label">Checks</span>
                 {pr.checksPending && <span className="status-pill warn">Checks pending</span>}
                 {pr.failingChecks.length > 0 ? pr.failingChecks.map((check) => <span className="check-fail" key={check}>{check}</span>) : !pr.checksPending && <span className="check-ok">No failing checks</span>}</div>{pr.labels.length > 0 && <div className="labels" aria-label="Labels">{pr.labels.map((label) => <span className="label" key={label}>{label}</span>)}</div>}</div>
             </div>
-            <div className="card-actions"><button className="action-button" type="button" disabled={pr.mergeStateStatus !== 'BEHIND'} title={pr.mergeStateStatus !== 'BEHIND' ? 'Only BEHIND PRs can update their branch.' : undefined} onClick={(event) => openAction('update-branch', pr, event.currentTarget)}>Update branch</button><button className="action-button quiet" type="button" onClick={(event) => openAction('close-as-dupe', pr, event.currentTarget)}>Close as dupe</button></div>
+            <div className="card-actions"><button className="action-button" type="button" disabled={pr.mergeStateStatus !== 'BEHIND'} title={pr.mergeStateStatus !== 'BEHIND' ? 'Only BEHIND PRs can update their branch.' : undefined} aria-label={cardControlName(pr, 'Update branch')} onClick={(event) => openAction('update-branch', pr, event.currentTarget)}>Update branch</button><button className="action-button quiet" type="button" aria-label={cardControlName(pr, 'Close as dupe')} onClick={(event) => openAction('close-as-dupe', pr, event.currentTarget)}>Close as dupe</button></div>
           </article>
         ))}
       </section>

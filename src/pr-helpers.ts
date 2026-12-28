@@ -69,6 +69,10 @@ export function parsePullRequestSnapshot(value: unknown): PullRequest[] {
   return rows
 }
 
+export function cardControlName(pr: PullRequest, label: string): string {
+  return `${label.trim() || 'Pull request'} — ${pr.repo}#${pr.number}`
+}
+
 export function snapshotAuthor(rows: ReadonlyArray<{ author?: unknown }>): string | null {
   const first = rows[0]?.author
   if (typeof first !== 'string' || !first.trim()) return null

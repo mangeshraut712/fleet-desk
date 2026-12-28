@@ -11,7 +11,7 @@ h2 { margin-bottom: 0; color: var(--ink); font-size: 1.05rem; letter-spacing: -.
 .source-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); }
 button, input { font: inherit; }
 button { cursor: pointer; }
-button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, a:focus-visible, .list-heading h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 button:disabled { cursor: not-allowed; opacity: .42; }
 .source-toggle button { border: 0; border-radius: 6px; padding: 7px 12px; color: var(--ink-muted); background: transparent; font-size: .81rem; font-weight: 700; }
 .source-toggle button.active { color: var(--paper); background: var(--ink); }

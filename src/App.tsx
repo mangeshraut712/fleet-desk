@@ -24,6 +24,7 @@ function App() {
   const [mode, setMode] = useState<SourceMode>('fixture')
   const [prs, setPrs] = useState<PullRequest[]>([])
   const [activeFilters, setActiveFilters] = useState<FilterId[]>([])
+  const queueHeading = useRef<HTMLHeadingElement>(null)
   const firstFilter = useRef<HTMLButtonElement>(null)
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
@@ -168,10 +169,14 @@ function App() {
         </div>
       </section>
 
-      <section className="list-heading" aria-live="polite"><div><p className="eyebrow">Queue</p><h2>{loading ? 'Loading pull requests…' : error ? 'Pull requests unavailable' : `${visible.length} matching pull requests`}</h2></div><p className="muted">Click a title to open GitHub.</p></section>
+      <section className="list-heading" aria-live="polite"><div><p className="eyebrow">Queue</p><h2 ref={queueHeading} tabIndex={-1}>{loading ? 'Loading pull requests…' : error ? 'Pull requests unavailable' : `${visible.length} matching pull requests`}</h2></div><p className="muted">Click a title to open GitHub.</p></section>
       <section className="pr-list" aria-label="Pull request list">
         {loading && <div className="empty-state"><span className="spinner" aria-hidden="true" /> Loading pull requests…</div>}
-        {!loading && error && <div className="empty-state error-state"><strong>Data could not be loaded.</strong><span>{error}</span><button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry loading snapshot</button></div>}
+        {!loading && error && <div className="empty-state error-state"><strong>Data could not be loaded.</strong><span>{error}</span><button type="button" onClick={() => {
+          // Retry disappears while the snapshot loads. Keep focus near the result.
+          queueHeading.current?.focus()
+          setReloadKey((key) => key + 1)
+        }}>Retry loading snapshot</button></div>}
         {!loading && !error && visible.length === 0 && <div className="empty-state">
           <strong>{prs.length === 0 ? 'No open PRs in this snapshot.' : 'No PRs match these filters.'}</strong>
           {prs.length > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}

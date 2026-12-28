@@ -27,7 +27,7 @@ export const orgAllowlist = new Set(
   fleetDeskConfig.organizationAllowlist.flatMap(({ slugs }) => slugs),
 )
 
-const labelFields = `pageInfo { hasNextPage endCursor } nodes { name }`
+const labelFields = `totalCount pageInfo { hasNextPage endCursor } nodes { name }`
 
 const labelQuery = `
   query FleetDeskLabels($id: ID!, $cursor: String!) {
@@ -43,6 +43,7 @@ const labelQuery = `
 export const query = `
   query FleetDesk($searchQuery: String!, $cursor: String, $pageSize: Int = 25) {
     search(query: $searchQuery, type: ISSUE, first: $pageSize, after: $cursor) {
+      issueCount
       pageInfo { hasNextPage endCursor }
       nodes {
         ... on PullRequest {
@@ -173,8 +174,11 @@ export function mapPull(pr) {
 
 // Labels are a separate connection per PR. An exclusion can depend on a
 // label beyond the first page, so finish reading it before filtering.
-function withAllLabels(pr, runGraphql) {
-  if (pr.labels == null) return pr
+function withAllLabels(pr, runGraphql, requireTotal) {
+  if (pr.labels == null && !requireTotal) return pr
+  const counted = requireTotal || (pr.labels != null && Object.hasOwn(pr.labels, 'totalCount'))
+  const expected = pr.labels?.totalCount
+  const names = new Set()
   let labels = pr.labels
   const nodes = []
   const seen = new Set()
@@ -182,8 +186,23 @@ function withAllLabels(pr, runGraphql) {
     if (!Array.isArray(labels?.nodes) || typeof labels.pageInfo?.hasNextPage !== 'boolean') {
       throw new Error('GitHub returned an incomplete label page.')
     }
+    // A complete PR search can still contain a truncated label connection.
+    if (counted || Object.hasOwn(labels, 'totalCount')) {
+      if (!Number.isSafeInteger(expected) || expected < 0 || labels.totalCount !== expected) {
+        throw new Error('Missing or inconsistent GitHub label total.')
+      }
+      for (const label of labels.nodes) {
+        if (typeof label?.name !== 'string' || !label.name.trim() || names.has(label.name)) {
+          throw new Error('GitHub returned a missing or repeated label.')
+        }
+        names.add(label.name)
+      }
+    }
     nodes.push(...labels.nodes)
-    if (!labels.pageInfo.hasNextPage) return { ...pr, labels: { nodes } }
+    if (!labels.pageInfo.hasNextPage) {
+      if (counted && names.size !== expected) throw new Error('GitHub returned an incomplete label list.')
+      return { ...pr, labels: { nodes } }
+    }
 
     const cursor = labels.pageInfo.endCursor
     if (typeof pr.id !== 'string' || !pr.id || typeof cursor !== 'string' || !cursor || seen.has(cursor)) {
@@ -202,9 +221,10 @@ function withAllLabels(pr, runGraphql) {
  * Walk every search page. GitHub caps each page at 100; a single request
  * silently drops any open PRs after that.
  */
-export function collectPulls(runGraphql) {
+export function collectPulls(runGraphql, { requireTotal = false } = {}) {
   const prs = []
   let cursor
+  let expectedTotal
   const seen = new Map()
   const seenCursors = new Set()
 
@@ -222,6 +242,17 @@ export function collectPulls(runGraphql) {
     if (!Array.isArray(search.nodes) || typeof search.pageInfo?.hasNextPage !== 'boolean') {
       throw new Error('GitHub returned an incomplete search page. Expected nodes and pageInfo.hasNextPage.')
     }
+    // Older injected responses have no count. The live query requests it on every page.
+    if (requireTotal || 'issueCount' in search || expectedTotal !== undefined) {
+      const total = search.issueCount
+      if (!Number.isSafeInteger(total) || total < 0) {
+        throw new Error('GitHub returned an invalid search total.')
+      }
+      if (cursor && total !== expectedTotal) {
+        throw new Error('The GitHub search total changed during pagination. Retry the refresh.')
+      }
+      expectedTotal = total
+    }
     for (const pr of search.nodes) {
       // GitHub's search union serializes non-PullRequest matches as empty objects {}.
       if (pr === null || (typeof pr === 'object' && !Array.isArray(pr) && Object.keys(pr).length === 0)) continue
@@ -233,7 +264,7 @@ export function collectPulls(runGraphql) {
       }
       // Search pages can overlap. Compare complete cards before exclusions so
       // a later failure or blocking label cannot disappear behind a stale copy.
-      const mapped = mapPull(withAllLabels(pr, runGraphql))
+      const mapped = mapPull(withAllLabels(pr, runGraphql, requireTotal))
       const key = `${mapped.repo.toLowerCase()}#${mapped.number}`
       const previous = seen.get(key)
       if (previous) {
@@ -258,6 +289,10 @@ export function collectPulls(runGraphql) {
     cursor = next
   }
 
+  // Count unique matches before exclusions. A final cursor can also mean the search cap.
+  if (expectedTotal !== undefined && seen.size !== expectedTotal) {
+    throw new Error(`GitHub search total was ${expectedTotal}, but ${seen.size} distinct PRs were read.`)
+  }
   return prs
 }
 
@@ -400,7 +435,9 @@ export function run(argv = process.argv, runGraphql) {
   const output = resolve(readOption(argv, '--output', defaultOutput))
   const initialVersion = snapshotVersion(output)
   const pageSize = parsePageSize(readOption(argv, '--page-size', undefined))
-  const prs = collectPulls(runGraphql ?? defaultGraphqlRunner(author, pageSize))
+  const prs = collectPulls(runGraphql ?? defaultGraphqlRunner(author, pageSize), {
+    requireTotal: runGraphql == null,
+  })
   parsePullRequestSnapshot(prs)
   writeSnapshot(output, `${JSON.stringify(prs, null, 2)}\n`, initialVersion)
   return { output, count: prs.length }

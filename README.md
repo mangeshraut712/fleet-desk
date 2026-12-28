@@ -119,6 +119,15 @@ The board names the author only when all loaded cards share a known login. Filte
 
 Each repository and PR number must appear only once in a snapshot. When GitHub search pages overlap, the exporter keeps one copy of identical cards. If the copies disagree, it stops before replacing the previous snapshot, even if a label would exclude one copy. Retry the refresh to fetch a consistent view.
 
+The exporter compares GitHub’s reported search total with the number of
+distinct PRs before label exclusions. A changing total or a mismatch leaves
+the existing snapshot in place. Retry after the queue settles. GitHub
+[limits a search to 1,000 results](https://docs.github.com/en/graphql/reference/search),
+so a larger queue cannot be refreshed in full with this single search.
+
+For each PR, the live exporter checks that GitHub’s label total stays constant
+and matches the distinct labels read. Retry if labels changed during collection.
+
 ## Actions
 
 The board presents update-branch and close-as-duplicate as **dry runs** by

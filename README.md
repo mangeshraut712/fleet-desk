@@ -159,8 +159,9 @@ npm run pr:action -- close-as-dupe https://github.com/OWNER/REPO/pull/123 https:
 
 In Live mode with Dry run off, **Confirm & copy** copies the reviewed command
 for manual use. While the clipboard request is pending, Back and confirmation
-are disabled to prevent duplicate log entries. Escape dismisses the dialog
-without cancelling a copy already requested. If copying fails, use the action log.
+are disabled to prevent duplicate log entries. Focus moves to **Dismiss**.
+Press it or use Escape to close the dialog without cancelling the requested
+copy. If copying fails, use the action log.
 A delayed result names the original repository and PR. If you confirm another
 action first, its notification takes priority and both actions remain logged.
 
@@ -174,6 +175,15 @@ With **Update branch** near the bottom of the window, confirm a fixture
 dry run using the keyboard. The notice should appear above the board controls
 and leave the focused button visible. Scroll the button near the top and
 check that the notice moves to the bottom without taking focus.
+
+To check simultaneous completions in a local browser test, stub clipboard writes
+with pending promises. Confirm two different copies, dismissing each dialog
+with Escape. Resolve both promises together, then confirm a third command.
+The log should show exactly three entries, one for each confirmation.
+
+Confirm a second fixture dry run just before the first notice disappears.
+The second confirmation should keep the notice visible for another four
+seconds, even when both messages are identical.
 
 To check log clearing, confirm a dry run in Fixture mode. While the notice is
 visible, focus **Clear log** and press Enter. The notice and entries should

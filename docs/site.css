@@ -239,6 +239,7 @@ aside {
   top: 12px;
 }
 aside h2 {
+  overflow-wrap: anywhere;
   font-size: 24px;
   line-height: 1.2;
   margin: 15px 0 22px;

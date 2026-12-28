@@ -14,6 +14,10 @@ To check search on the sample board, paste `facebook/react #41209`,
 search for `microsoft/vscode #78142`. That request should appear only after
 you switch back to **All**.
 
+At 200% text size and 812 pixels wide, select the sample request titled
+“docs: clarify the battery storage degradation example”. Check that the
+full title wraps inside the inspection panel without clipping “degradation”.
+
 To check keyboard navigation on the sample board, use a
 window up to 780 pixels wide. Select a request with Enter or Space. Focus
 moves to its title above the list. Press Tab to reach **Mark checked locally**.

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
-import { shouldSkipPullRequest } from './config.ts'
+import { isAllowlistedRepo, shouldSkipPullRequest } from './config.ts'
 import { isWinningPullUrl, isWinningPullUrlForTarget } from './pull-url.ts'
 import {
   filters,
@@ -57,7 +57,11 @@ function App() {
         if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`)
         const rows = parsePullRequestSnapshot(await response.json())
         if (controller.signal.aborted) return
-        setPrs(rows.filter((pr) => !shouldSkipPullRequest(pr))); setLoadedAt(new Date().toISOString())
+        // Saved snapshots can predate changes to the board's organization list.
+        setPrs(rows
+          .filter((pr) => !shouldSkipPullRequest(pr))
+          .map((pr) => ({ ...pr, orgAllowlisted: isAllowlistedRepo(pr.repo) })))
+        setLoadedAt(new Date().toISOString())
       } catch (reason) {
         if (controller.signal.aborted) return
         setPrs([])

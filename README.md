@@ -175,6 +175,8 @@ Run the offline action-bridge regression tests with `node --test scripts/pr-acti
 `src/config.ts` contains the author, the organization allowlist, and two
 guardrails: skip OpenAI `CreatePR` work that is collaborator-blocked, and skip
 Pyrefly fixture-stub vanity PRs. The live exporter carries the same organization
-slugs so the board can label allowlisted repositories consistently.
+slugs. When loading a saved snapshot, the board derives each organization
+badge from the repository name and its current configuration. Changes to
+the list take effect after rebuilding the board, even for older snapshots.
 
 [Repository guide](REPOSITORY_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md)

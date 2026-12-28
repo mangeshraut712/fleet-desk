@@ -47,7 +47,10 @@ To check the narrow layout, open the fixture board at 320 pixels wide with
 a long repository name and a title containing a long identifier. Check that
 the card fits the page and the review dialog wraps the entire target. Only
 the command preview should need horizontal scrolling inside the dialog.
-Cancel without running the command.
+Tab to the preview and use the arrow keys to read the end of the command.
+On macOS, use Option+Tab if Safari skips controls. Confirm a fixture dry
+run, then check that the same keys can scroll its action log entry.
+Widen the window until the entry fits and check that Tab skips it.
 
 ## Data modes
 

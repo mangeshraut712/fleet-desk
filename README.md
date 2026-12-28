@@ -174,6 +174,11 @@ To check log clearing, confirm a dry run in Fixture mode. While the notice is
 visible, focus **Clear log** and press Enter. The notice and entries should
 disappear together, with focus on **Action log**.
 
+Check both action dialogs in Fixture mode at 320 CSS pixels wide with
+200% text, 0.12em letter spacing and 0.16em word spacing. The title and
+**Review command** button should wrap within the panel. The command
+preview should still scroll horizontally when needed.
+
 To check keyboard confirmation in Fixture mode, hold Enter on **Review
 command**. The command preview should stay open without a new log entry.
 Release Enter and press it again on **Confirm dry run** to log one entry.

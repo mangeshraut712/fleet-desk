@@ -91,6 +91,7 @@ function render() {
         p.reviewDecision !== "APPROVED",
       ][filter] &&
       (requestLabel(p).toLowerCase().includes(query) ||
+        `${p.repo}#${p.number}`.toLowerCase() === query ||
         `${p.repo} ${p.title} ${p.number}`.toLowerCase().includes(query)),
   );
   if (!matches.includes(selected)) selected = matches[0];

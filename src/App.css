@@ -70,6 +70,7 @@ code { font-family: var(--font-mono); }
 .action-button.quiet { border-color: var(--line-strong); color: var(--ink); background: var(--surface); }
 .action-button.quiet:hover:not(:disabled) { border-color: var(--ink); background: var(--wash); }
 .action-button.danger { border-color: var(--danger-deep); background: var(--danger-deep); }
+#action-log-heading:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .action-log { margin-top: 34px; border-top: 1px solid var(--line); padding: 24px 2px 0; }
 .action-log-title { align-items: flex-start; }
 .action-log-title .muted { margin-bottom: 0; font-size: .78rem; }

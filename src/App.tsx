@@ -34,6 +34,7 @@ function App() {
   const [winningUrl, setWinningUrl] = useState('')
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [toast, setToast] = useState<string | null>(null)
+  const logHeading = useRef<HTMLParagraphElement>(null)
   const actionDialog = useRef<HTMLDialogElement>(null)
   const actionTrigger = useRef<HTMLButtonElement>(null)
   const latestConfirmation = useRef(0)
@@ -106,6 +107,12 @@ function App() {
     actionDialog.current?.close()
     actionTrigger.current?.focus()
     setPending(null)
+  }
+  function clearLog() {
+    // The button disappears with the last entry. Keep focus in the log.
+    logHeading.current?.focus()
+    setLogs([])
+    setToast(null)
   }
   function addLog(kind: LogEntry['kind'], message: string) { setLogs((current) => [{ id: Date.now(), kind, message, timestamp: new Date().toISOString() }, ...current]) }
   async function confirmAction() {
@@ -195,7 +202,7 @@ function App() {
         ))}
       </section>
 
-      <section className="action-log" aria-labelledby="action-log-heading"><div className="action-log-title"><div><p className="eyebrow" id="action-log-heading">Action log</p><p className="muted">Dry runs show the exact command. No force-push actions are available.</p></div>{logs.length > 0 && <button className="clear-filters" type="button" onClick={() => setLogs([])}>Clear log</button>}</div>{logs.length === 0 ? <p className="log-empty">No actions yet.</p> : <ol className="log-list">{logs.map((entry) => <li key={entry.id} className={entry.kind}><time>{formatTime(entry.timestamp)}</time><code>{entry.message}</code></li>)}</ol>}</section>
+      <section className="action-log" aria-labelledby="action-log-heading"><div className="action-log-title"><div><p className="eyebrow" id="action-log-heading" ref={logHeading} tabIndex={-1}>Action log</p><p className="muted">Dry runs show the exact command. No force-push actions are available.</p></div>{logs.length > 0 && <button className="clear-filters" type="button" onClick={clearLog}>Clear log</button>}</div>{logs.length === 0 ? <p className="log-empty">No actions yet.</p> : <ol className="log-list">{logs.map((entry) => <li key={entry.id} className={entry.kind}><time>{formatTime(entry.timestamp)}</time><code>{entry.message}</code></li>)}</ol>}</section>
 
       {pending && <dialog ref={actionDialog} className="modal-backdrop" aria-labelledby="action-modal-title" onCancel={(event) => { event.preventDefault(); closeAction() }} onMouseDown={(event) => {
         const dialog = event.currentTarget

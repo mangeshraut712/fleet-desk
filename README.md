@@ -37,6 +37,10 @@ For a production check:
 npm run build
 ```
 
+In the fixture board’s accessibility tree, check the PR links and action
+buttons. Each name should start with its visible label and end with the
+repository and PR number, even when titles repeat across repositories.
+
 The default build uses relative asset and snapshot URLs so you can serve
 `dist/` at the site root or under a directory such as `/fleet-desk/`.
 To check a nested build locally, run `npm run build -- --base=/fleet-desk/`

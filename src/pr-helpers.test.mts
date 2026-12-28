@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   filters,
   snapshotAuthor,
+  cardControlName,
   isPullRequest,
   parsePullRequestSnapshot,
   isMergeable,
@@ -245,4 +246,13 @@ test('pending check flags are optional for legacy snapshots and must be boolean 
   assert.equal(isPullRequest(basePr), true)
   assert.equal(isPullRequest({ ...basePr, checksPending: false }), true)
   assert.equal(isPullRequest({ ...basePr, checksPending: 'false' }), false)
+})
+
+test('card controls distinguish matching titles and numbers across repositories', () => {
+  const other = { ...basePr, repo: 'other/repo' }
+  for (const label of [basePr.title, 'Update branch', 'Close as dupe']) {
+    assert.equal(cardControlName(basePr, label), `${label} — org/repo#42`)
+    assert.equal(cardControlName(other, label), `${label} — other/repo#42`)
+  }
+  assert.equal(cardControlName(basePr, '  '), 'Pull request — org/repo#42')
 })

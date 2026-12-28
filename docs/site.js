@@ -81,7 +81,12 @@ function requestLabel(p) {
 }
 
 function render() {
-  const query = $("input").value.trim().toLowerCase();
+  const input = $("input").value.trim().toLowerCase();
+  // Use the exact owner/repo#number match for pasted links, including PR tabs.
+  const link = input.match(
+    /^https:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)(?:[/?#]|$)/,
+  );
+  const query = link ? `${link[1]}#${link[2]}` : input;
   const matches = rows.filter(
     (p) =>
       [

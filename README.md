@@ -9,9 +9,11 @@ dry-run action works without GitHub credentials or network access.
 Filter for failed checks, inspect an item and mark it checked locally. The public board reads sample records and never writes to GitHub.
 
 To check search on the sample board, paste `facebook/react #41209`,
-`facebook/react#41209` (the format used in copy notifications), or
-`#41209`. All three should show the same request. Select **Failing checks** and
-search for `microsoft/vscode #78142`. That request should appear only after
+`facebook/react#41209` (the format used in copy notifications), `#41209`,
+or `https://github.com/facebook/react/pull/41209/files`. All four should show
+the same request. Pasting `https://github.com/microsoft/vscode/pull/41209`
+should show no matches because the repository differs. Select **Failing checks**
+and search for `https://github.com/microsoft/vscode/pull/78142`. That request should appear only after
 you switch back to **All**.
 
 At 200% text size and 812 pixels wide, select the sample request titled

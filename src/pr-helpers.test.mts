@@ -109,6 +109,10 @@ test('formatTime parses valid date strings and handles invalid fallbacks', () =>
   assert.equal(formatTime('invalid-date'), 'invalid-date')
 })
 
+test('card timestamps distinguish updates a year apart at the same local time', () => {
+  assert.notEqual(formatTime('2024-01-15T12:00:00Z'), formatTime('2025-01-15T12:00:00Z'))
+})
+
 test('commandFor formats update-branch and close-as-dupe commands', () => {
   const updateAction: PendingAction = { kind: 'update-branch', pr: basePr, stage: 'review' }
   const dupeAction: PendingAction = { kind: 'close-as-dupe', pr: basePr, stage: 'review' }

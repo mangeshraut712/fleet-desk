@@ -114,3 +114,6 @@ code { font-family: var(--font-mono); }
 
 .toast { overflow-wrap: anywhere; }
 .toast-top { top: 20px; bottom: auto; }
+
+#winning-error { color: var(--danger-deep); overflow-wrap: anywhere; }
+#winning-error:empty { position: absolute; }

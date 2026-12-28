@@ -124,6 +124,11 @@ function App() {
   const counts = useMemo(() => Object.fromEntries(filters.map((filter) => [filter.id, prs.filter(filter.matches).length])) as Record<FilterId, number>, [prs])
   const command = pending ? commandFor(pending, winningUrl.trim(), !dryRun) : ''
   const duplicateUrlValid = pending?.kind === 'close-as-dupe' ? isWinningPullUrlForTarget(winningUrl, pending.pr) : isWinningPullUrl(winningUrl)
+  const winningError = !winningUrl.trim() || duplicateUrlValid
+    ? ''
+    : isWinningPullUrl(winningUrl)
+      ? 'Choose a different PR. This link points to the PR you are closing.'
+      : 'Enter a GitHub pull request URL such as https://github.com/owner/repo/pull/123.'
 
   function chooseMode(next: SourceMode) {
     if (next === mode) return
@@ -260,7 +265,23 @@ function App() {
         if (x < 0 || y < 0 || x >= dialog.clientWidth || y >= dialog.clientHeight) return
         event.preventDefault()
         closeAction()
-      }}><section className="action-modal" onMouseDown={(event) => event.stopPropagation()}><p className="eyebrow">{pending.stage === 'review' ? 'Prepare action' : 'Explicit confirmation'}</p><h2 id="action-modal-title">{pending.kind === 'update-branch' ? 'Update branch' : 'Close as duplicate'} for #{pending.pr.number}</h2><p className="modal-pr">{pending.pr.repo} · {pending.pr.title}</p>{pending.kind === 'close-as-dupe' && pending.stage === 'review' && <label className="field-label">Winning PR URL<input autoFocus type="url" value={winningUrl} onChange={(event) => setWinningUrl(event.target.value)} placeholder="https://github.com/owner/repo/pull/123" /><span>Fleet Desk adds a short linking comment, then closes this PR. It never force-pushes.</span></label>}{pending.stage === 'review' && pending.kind === 'update-branch' && <p className="modal-copy">This only requests GitHub to update a BEHIND branch. It does not force-push.</p>}{pending.stage === 'confirm' && <div className="command-preview"><span>Command {dryRun ? 'that would run' : 'to copy for manual execution'}</span><code ref={focusWhenScrollable}><span>{command}</span></code>{!dryRun && <p>This browser never runs gh. Confirmation copies this reviewed command.</p>}</div>}{copying && <p id="pending-copy">Dismissing this dialog won't cancel the copy. The command will appear in the action log.</p>}
+      }}><section className="action-modal" onMouseDown={(event) => event.stopPropagation()}><p className="eyebrow">{pending.stage === 'review' ? 'Prepare action' : 'Explicit confirmation'}</p><h2 id="action-modal-title">{pending.kind === 'update-branch' ? 'Update branch' : 'Close as duplicate'} for #{pending.pr.number}</h2><p className="modal-pr">{pending.pr.repo} · {pending.pr.title}</p>{pending.kind === 'close-as-dupe' && pending.stage === 'review' && (
+        <div className="field-label">
+          <label htmlFor="winning-pr">Winning PR URL</label>
+          <input
+            id="winning-pr"
+            autoFocus
+            type="url"
+            value={winningUrl}
+            aria-invalid={winningError ? true : undefined}
+            aria-describedby={winningError ? 'winning-error' : 'winning-help'}
+            onChange={(event) => setWinningUrl(event.target.value)}
+            placeholder="https://github.com/owner/repo/pull/123"
+          />
+          <span id="winning-error" role="status">{winningError}</span>
+          <span id="winning-help">Fleet Desk adds a short linking comment, then closes this PR. It never force-pushes.</span>
+        </div>
+      )}{pending.stage === 'review' && pending.kind === 'update-branch' && <p className="modal-copy">This only requests GitHub to update a BEHIND branch. It does not force-push.</p>}{pending.stage === 'confirm' && <div className="command-preview"><span>Command {dryRun ? 'that would run' : 'to copy for manual execution'}</span><code ref={focusWhenScrollable}><span>{command}</span></code>{!dryRun && <p>This browser never runs gh. Confirmation copies this reviewed command.</p>}</div>}{copying && <p id="pending-copy">Dismissing this dialog won't cancel the copy. The command will appear in the action log.</p>}
         <div className="modal-actions">
           {copying && (
             <button className="action-button quiet" type="button" autoFocus aria-describedby="pending-copy" onClick={closeAction}>

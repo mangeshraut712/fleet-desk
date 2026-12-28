@@ -36,6 +36,9 @@ function App() {
   const [toast, setToast] = useState<string | null>(null)
   const actionDialog = useRef<HTMLDialogElement>(null)
   const actionTrigger = useRef<HTMLButtonElement>(null)
+  const latestConfirmation = useRef(0)
+  const copyingDialog = useRef<HTMLDialogElement | null>(null)
+  const [copying, setCopying] = useState(false)
   const hasPending = pending !== null
 
   useLayoutEffect(() => {
@@ -94,6 +97,8 @@ function App() {
     setPending({ kind, pr, stage: 'review' })
   }
   function closeAction() {
+    copyingDialog.current = null
+    setCopying(false)
     actionDialog.current?.close()
     actionTrigger.current?.focus()
     setPending(null)
@@ -102,19 +107,37 @@ function App() {
   async function confirmAction() {
     if (!pending) return
     const dialog = actionDialog.current
+    if (!dialog || copyingDialog.current === dialog) return
     const actionCommand = commandFor(pending, winningUrl.trim(), !dryRun)
+    const confirmation = ++latestConfirmation.current
     if (dryRun) {
       addLog('dry-run', `Would run: ${actionCommand}`); setToast('Dry run logged. No GitHub state changed.')
     } else {
-      try { await navigator.clipboard.writeText(actionCommand); setToast('Command copied. It still needs to be run manually in a reviewed shell.') }
-      catch { setToast('Command logged. Copy it from the action log to run manually.') }
+      // Guard repeated activation even before React renders the disabled button.
+      copyingDialog.current = dialog
+      setCopying(true)
+      const target = `${pending.pr.repo}#${pending.pr.number}`
+      let message: string
+      try {
+        await navigator.clipboard.writeText(actionCommand)
+        message = `Command copied for ${target}. It still needs to be run manually in a reviewed shell.`
+      } catch {
+        message = `Command logged for ${target}. Copy it from the action log to run manually.`
+      }
+      if (confirmation === latestConfirmation.current) setToast(message)
       addLog('handoff', `Approved for manual execution: ${actionCommand}`)
     }
     if (dialog?.open && actionDialog.current === dialog) closeAction()
   }
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" onKeyDown={(event) => {
+      // Holding Enter must not confirm the next stage or reopen a dismissed dialog.
+      if (event.key === 'Enter' && event.repeat && event.target instanceof HTMLButtonElement &&
+          event.target.closest('.card-actions, .modal-actions')) {
+        event.preventDefault()
+      }
+    }}>
       <header className="topbar">
         <div>
           <p className="eyebrow">PR watch board</p>
@@ -178,7 +201,7 @@ function App() {
         if (x < 0 || y < 0 || x >= dialog.clientWidth || y >= dialog.clientHeight) return
         event.preventDefault()
         closeAction()
-      }}><section className="action-modal" onMouseDown={(event) => event.stopPropagation()}><p className="eyebrow">{pending.stage === 'review' ? 'Prepare action' : 'Explicit confirmation'}</p><h2 id="action-modal-title">{pending.kind === 'update-branch' ? 'Update branch' : 'Close as duplicate'} for #{pending.pr.number}</h2><p className="modal-pr">{pending.pr.repo} · {pending.pr.title}</p>{pending.kind === 'close-as-dupe' && pending.stage === 'review' && <label className="field-label">Winning PR URL<input autoFocus type="url" value={winningUrl} onChange={(event) => setWinningUrl(event.target.value)} placeholder="https://github.com/owner/repo/pull/123" /><span>Fleet Desk adds a short linking comment, then closes this PR. It never force-pushes.</span></label>}{pending.stage === 'review' && pending.kind === 'update-branch' && <p className="modal-copy">This only requests GitHub to update a BEHIND branch. It does not force-push.</p>}{pending.stage === 'confirm' && <div className="command-preview"><span>Command {dryRun ? 'that would run' : 'to copy for manual execution'}</span><code>{command}</code>{!dryRun && <p>This browser never runs gh. Confirmation copies this reviewed command.</p>}</div>}<div className="modal-actions">{pending.stage === 'confirm' ? <button className="action-button quiet" type="button" onClick={() => setPending((current) => current ? { ...current, stage: 'review' } : current)}>Back</button> : <button className="action-button quiet" type="button" onClick={closeAction}>Cancel</button>}{pending.stage === 'review' ? <button className="action-button" type="button" disabled={pending.kind === 'close-as-dupe' && !duplicateUrlValid} onClick={() => setPending((current) => current ? { ...current, stage: 'confirm' } : current)}>Review command</button> : <button className={`action-button ${dryRun ? '' : 'danger'}`} type="button" onClick={() => void confirmAction()}>{dryRun ? 'Confirm dry run' : 'Confirm & copy'}</button>}</div></section></dialog>}
+      }}><section className="action-modal" onMouseDown={(event) => event.stopPropagation()}><p className="eyebrow">{pending.stage === 'review' ? 'Prepare action' : 'Explicit confirmation'}</p><h2 id="action-modal-title">{pending.kind === 'update-branch' ? 'Update branch' : 'Close as duplicate'} for #{pending.pr.number}</h2><p className="modal-pr">{pending.pr.repo} · {pending.pr.title}</p>{pending.kind === 'close-as-dupe' && pending.stage === 'review' && <label className="field-label">Winning PR URL<input autoFocus type="url" value={winningUrl} onChange={(event) => setWinningUrl(event.target.value)} placeholder="https://github.com/owner/repo/pull/123" /><span>Fleet Desk adds a short linking comment, then closes this PR. It never force-pushes.</span></label>}{pending.stage === 'review' && pending.kind === 'update-branch' && <p className="modal-copy">This only requests GitHub to update a BEHIND branch. It does not force-push.</p>}{pending.stage === 'confirm' && <div className="command-preview"><span>Command {dryRun ? 'that would run' : 'to copy for manual execution'}</span><code>{command}</code>{!dryRun && <p>This browser never runs gh. Confirmation copies this reviewed command.</p>}</div>}<div className="modal-actions">{pending.stage === 'confirm' ? <button className="action-button quiet" type="button" disabled={copying} onClick={() => setPending((current) => current ? { ...current, stage: 'review' } : current)}>Back</button> : <button className="action-button quiet" type="button" onClick={closeAction}>Cancel</button>}{pending.stage === 'review' ? <button className="action-button" type="button" disabled={pending.kind === 'close-as-dupe' && !duplicateUrlValid} onClick={() => setPending((current) => current ? { ...current, stage: 'confirm' } : current)}>Review command</button> : <button className={`action-button ${dryRun ? '' : 'danger'}`} type="button" disabled={copying} onClick={() => void confirmAction()}>{copying ? 'Copying…' : dryRun ? 'Confirm dry run' : 'Confirm & copy'}</button>}</div></section></dialog>}
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>
   )

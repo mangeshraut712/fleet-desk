@@ -159,6 +159,10 @@ action comments with the winning PR URL before it closes the duplicate. The
 bridge rejects a PR used as its own duplicate and URLs with percent-encoded
 owner or repository names. It never force-pushes or deletes a branch.
 
+To check log clearing, confirm a dry run in Fixture mode. While the notice is
+visible, focus **Clear log** and press Enter. The notice and entries should
+disappear together, with focus on **Action log**.
+
 To check keyboard confirmation in Fixture mode, hold Enter on **Review
 command**. The command preview should stay open without a new log entry.
 Release Enter and press it again on **Confirm dry run** to log one entry.

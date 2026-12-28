@@ -174,6 +174,11 @@ copy. If copying fails, use the action log.
 A delayed result names the original repository and PR. If you confirm another
 action first, its notification takes priority and both actions remain logged.
 
+In Fixture mode, choose **Close as dupe** and paste the same card’s PR link.
+The field should explain that a different PR is required. Paste an issue link
+to see the expected format, then enter a different PR link. The error should
+clear and **Review command** should become available. Press Escape to cancel.
+
 Review the printed commands first. Add `--execute` to the selected command only
 when you intend to mutate GitHub and have the necessary permission. A duplicate
 action comments with the winning PR URL before it closes the duplicate. The

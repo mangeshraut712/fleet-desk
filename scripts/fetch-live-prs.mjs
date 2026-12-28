@@ -9,9 +9,9 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   accessSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync,
-  readlinkSync, renameSync, unlinkSync, writeFileSync,
+  readlinkSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync,
 } from 'node:fs'
-import { dirname, isAbsolute, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { fleetDeskConfig, isAllowlistedRepo } from '../src/config.ts'
@@ -303,7 +303,15 @@ function restoreSnapshotMode(fd, mode) {
   }
 }
 
-function writeSnapshot(output, contents) {
+// Compare the destination itself, including through a symlink. Atomic
+// replacement changes the file identity even for equal-sized snapshots.
+function snapshotVersion(output) {
+  const file = statSync(output, { bigint: true, throwIfNoEntry: false })
+  if (!file) return null
+  return [file.dev, file.ino, file.size, file.mtimeNs, file.ctimeNs]
+}
+
+function writeSnapshot(output, contents, initialVersion) {
   mkdirSync(dirname(output), { recursive: true })
   // Stage beside the actual target so a rename cannot cross filesystems or
   // replace a user-supplied symlink with a regular file.
@@ -336,7 +344,30 @@ function writeSnapshot(output, contents) {
     } finally {
       closeSync(fd)
     }
-    renameSync(staging, target)
+    // Serialize only the final check and replacement, including for writers
+    // reaching the same destination via a symlink.
+    // Leave room for the suffix even on a full-length filename.
+    const lock = Buffer.byteLength(basename(target)) > 244
+      ? `${dirname(target)}${sep}.long-name.fleet-lock`
+      : `${target}.fleet-lock`
+    try {
+      mkdirSync(lock, { mode: 0o700 })
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+      throw new Error('Another refresh may be publishing. Check the .fleet-lock directory before retrying.')
+    }
+    try {
+      if (!isDeepStrictEqual(snapshotVersion(output), initialVersion)) {
+        throw new Error('The snapshot changed during refresh. Retry after other exports finish.')
+      }
+      renameSync(staging, target)
+    } finally {
+      try {
+        rmdirSync(lock)
+      } catch {
+        console.warn('Could not release the .fleet-lock directory. Check it before retrying.')
+      }
+    }
   } catch (error) {
     unlinkSync(staging)
     throw error
@@ -367,10 +398,11 @@ export function run(argv = process.argv, runGraphql) {
   validateRefreshOptions(argv)
   const author = readOption(argv, '--author', 'mangeshraut712')
   const output = resolve(readOption(argv, '--output', defaultOutput))
+  const initialVersion = snapshotVersion(output)
   const pageSize = parsePageSize(readOption(argv, '--page-size', undefined))
   const prs = collectPulls(runGraphql ?? defaultGraphqlRunner(author, pageSize))
   parsePullRequestSnapshot(prs)
-  writeSnapshot(output, `${JSON.stringify(prs, null, 2)}\n`)
+  writeSnapshot(output, `${JSON.stringify(prs, null, 2)}\n`, initialVersion)
   return { output, count: prs.length }
 }
 

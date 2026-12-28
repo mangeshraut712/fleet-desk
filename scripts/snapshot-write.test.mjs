@@ -144,3 +144,62 @@ for (const [code, mode, refresh] of [
       assert.equal(fs.readFileSync(output, 'utf8'), refresh ? '[]\n' : 'previous snapshot')
     })
 }
+
+for (const existing of [true, false]) {
+  test(`a slow refresh preserves a snapshot ${existing ? 'replaced' : 'created'} while fetching`, () => {
+    const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-overlap-'))
+    const output = join(dir, 'live.json')
+    if (existing) fs.writeFileSync(output, '[]\n')
+    const newer = JSON.stringify([{ title: 'newer result' }])
+    assert.throws(() => run(['node', 'script', '--output', output], () => {
+      const next = join(dir, 'new.json')
+      fs.writeFileSync(next, newer)
+      fs.renameSync(next, output)
+      return JSON.stringify({ data: { search: { nodes: [], pageInfo: { hasNextPage: false } } } })
+    }), /snapshot changed/i)
+    assert.equal(fs.readFileSync(output, 'utf8'), newer)
+    assert.deepEqual(fs.readdirSync(dir), ['live.json'])
+    assert.equal(exportEmpty(output).count, 0)
+  })
+}
+
+test('another exporter cannot publish between the version check and rename', (t) => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-overlap-'))
+  const output = join(dir, 'live.json')
+  const other = join(dir, 'other.json')
+  fs.writeFileSync(output, 'previous')
+  const rename = fs.renameSync
+  const stub = t.mock.method(fs, 'renameSync', (from, to) => {
+    stub.mock.restore()
+    syncBuiltinESMExports()
+    assert.equal(exportEmpty(other).count, 0)
+    assert.throws(() => exportEmpty(output), /another refresh/i)
+    rename(from, to)
+  })
+  syncBuiltinESMExports()
+  try {
+    assert.equal(exportEmpty(output).count, 0)
+  } finally {
+    stub.mock.restore()
+    syncBuiltinESMExports()
+  }
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['live.json', 'other.json'])
+  assert.equal(exportEmpty(output).count, 0)
+})
+
+test('a busy destination leaves the existing lock and snapshot untouched', () => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-overlap-'))
+  const output = join(dir, 'live.json')
+  fs.writeFileSync(output, 'previous')
+  fs.mkdirSync(`${output}.fleet-lock`)
+  assert.throws(() => exportEmpty(output), /another refresh/i)
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['live.json', 'live.json.fleet-lock'])
+  assert.equal(fs.readFileSync(output, 'utf8'), 'previous')
+})
+
+test('a long valid destination name still accepts refreshes', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'fleet-overlap-'))
+  const output = join(dir, 'x'.repeat(250))
+  assert.equal(exportEmpty(output).count, 0)
+  assert.equal(fs.readFileSync(output, 'utf8'), '[]\n')
+})

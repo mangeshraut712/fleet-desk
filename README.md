@@ -66,6 +66,14 @@ before replacing the previous file. If a write fails, the board can still read
 the last successful refresh. The snapshot directory must allow staging and
 renaming files. If `--output` is a symlink, that means the target’s directory.
 The link stays in place even when the first refresh creates its target.
+If the destination changes while a refresh is collecting or staging data,
+the exporter checks for that change before replacement and asks you to retry.
+During the final check and replacement, the exporter reserves a directory
+beside the destination (for example, `live.json.fleet-lock`). Names over
+244 bytes share `.long-name.fleet-lock` in that directory. If a refresh
+is interrupted and the directory remains, confirm no exporter is running
+and remove only the empty lock directory before retrying. Other programs
+writing to the snapshot do not participate in this lock.
 
 Run the exporter and the board under the same account. The exporter should
 own the snapshot. Replacement creates a new file and does not copy ownership

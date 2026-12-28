@@ -50,6 +50,11 @@ readable against its badge. At 320 pixels wide with the same text size,
 check that **Update branch** and **Close as dupe** wrap within each card
 without making the page scroll sideways.
 
+In Fixture mode, tab through the source selector, filters, PR links and
+action buttons. Check the focus outline against the surrounding surface
+(at least 3:1 contrast). Check the board status text and neutral review
+badges against their own backgrounds (at least 4.5:1).
+
 To check the narrow layout, open the fixture board at 320 pixels wide with
 a long repository name and a title containing a long identifier. Check that
 the card fits the page and the review dialog wraps the entire target. Only

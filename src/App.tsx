@@ -50,6 +50,7 @@ function App() {
   const [winningUrl, setWinningUrl] = useState('')
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [toast, setToast] = useState<string | null>(null)
+  const notice = useRef<HTMLDivElement>(null)
   const logHeading = useRef<HTMLParagraphElement>(null)
   const actionDialog = useRef<HTMLDialogElement>(null)
   const actionTrigger = useRef<HTMLButtonElement>(null)
@@ -61,7 +62,9 @@ function App() {
   useLayoutEffect(() => {
     const dialog = actionDialog.current
     if (hasPending && dialog && !dialog.open) dialog.showModal()
-  }, [hasPending])
+    // React reuses the focused button when the command preview changes the dialog height.
+    dialog?.querySelector('.modal-actions button:focus-visible')?.scrollIntoView({ block: 'nearest' })
+  }, [hasPending, pending?.stage])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -88,6 +91,26 @@ function App() {
     void load()
     return () => controller.abort()
   }, [mode, reloadKey])
+
+  useLayoutEffect(() => {
+    const element = notice.current
+    if (!element) return
+    // Keep the notice on the opposite edge from the focused control.
+    const placeNotice = () => {
+      const focus = document.activeElement
+      const rect = focus && focus !== document.body ? focus.getBoundingClientRect() : null
+      element.classList.toggle('toast-top', !!rect && rect.top + rect.bottom > window.innerHeight)
+    }
+    placeNotice()
+    document.addEventListener('focusin', placeNotice)
+    window.addEventListener('scroll', placeNotice)
+    window.addEventListener('resize', placeNotice)
+    return () => {
+      document.removeEventListener('focusin', placeNotice)
+      window.removeEventListener('scroll', placeNotice)
+      window.removeEventListener('resize', placeNotice)
+    }
+  }, [toast])
 
   useEffect(() => {
     if (!toast) return
@@ -233,7 +256,7 @@ function App() {
         event.preventDefault()
         closeAction()
       }}><section className="action-modal" onMouseDown={(event) => event.stopPropagation()}><p className="eyebrow">{pending.stage === 'review' ? 'Prepare action' : 'Explicit confirmation'}</p><h2 id="action-modal-title">{pending.kind === 'update-branch' ? 'Update branch' : 'Close as duplicate'} for #{pending.pr.number}</h2><p className="modal-pr">{pending.pr.repo} · {pending.pr.title}</p>{pending.kind === 'close-as-dupe' && pending.stage === 'review' && <label className="field-label">Winning PR URL<input autoFocus type="url" value={winningUrl} onChange={(event) => setWinningUrl(event.target.value)} placeholder="https://github.com/owner/repo/pull/123" /><span>Fleet Desk adds a short linking comment, then closes this PR. It never force-pushes.</span></label>}{pending.stage === 'review' && pending.kind === 'update-branch' && <p className="modal-copy">This only requests GitHub to update a BEHIND branch. It does not force-push.</p>}{pending.stage === 'confirm' && <div className="command-preview"><span>Command {dryRun ? 'that would run' : 'to copy for manual execution'}</span><code ref={focusWhenScrollable}><span>{command}</span></code>{!dryRun && <p>This browser never runs gh. Confirmation copies this reviewed command.</p>}</div>}<div className="modal-actions">{pending.stage === 'confirm' ? <button className="action-button quiet" type="button" disabled={copying} onClick={() => setPending((current) => current ? { ...current, stage: 'review' } : current)}>Back</button> : <button className="action-button quiet" type="button" onClick={closeAction}>Cancel</button>}{pending.stage === 'review' ? <button className="action-button" type="button" disabled={pending.kind === 'close-as-dupe' && !duplicateUrlValid} onClick={() => setPending((current) => current ? { ...current, stage: 'confirm' } : current)}>Review command</button> : <button className={`action-button ${dryRun ? '' : 'danger'}`} type="button" disabled={copying} onClick={() => void confirmAction()}>{copying ? 'Copying…' : dryRun ? 'Confirm dry run' : 'Confirm & copy'}</button>}</div></section></dialog>}
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && <div ref={notice} className="toast" role="status">{toast}</div>}
     </main>
   )
 }

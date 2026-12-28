@@ -170,6 +170,11 @@ action comments with the winning PR URL before it closes the duplicate. The
 bridge rejects a PR used as its own duplicate and URLs with percent-encoded
 owner or repository names. It never force-pushes or deletes a branch.
 
+With **Update branch** near the bottom of the window, confirm a fixture
+dry run using the keyboard. The notice should appear above the board controls
+and leave the focused button visible. Scroll the button near the top and
+check that the notice moves to the bottom without taking focus.
+
 To check log clearing, confirm a dry run in Fixture mode. While the notice is
 visible, focus **Clear log** and press Enter. The notice and entries should
 disappear together, with focus on **Action log**.
@@ -195,3 +200,8 @@ badge from the repository name and its current configuration. Changes to
 the list take effect after rebuilding the board, even for older snapshots.
 
 [Repository guide](REPOSITORY_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md)
+
+With a long PR title and a short viewport (for example, 800 by 250),
+use the keyboard to open **Update branch** and activate **Review command**.
+The focused confirmation button should stay visible when the preview
+appears. Go back and check that **Cancel** is visible and focused.

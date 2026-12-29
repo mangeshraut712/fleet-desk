@@ -11,7 +11,8 @@ Filter for failed checks, inspect an item and mark it checked locally. The publi
 To check search on the sample board, paste `facebook/react #41209`,
 `facebook/react#41209` (the format used in copy notifications), `#41209`,
 or `https://github.com/facebook/react/pull/41209/files`. All four should show
-the same request. Pasting `https://github.com/microsoft/vscode/pull/41209`
+the same request. A copied label with multiple spaces or a nonbreaking space
+before `#41209` should also match. Pasting `https://github.com/microsoft/vscode/pull/41209`
 should show no matches because the repository differs. Select **Failing checks**
 and search for `https://github.com/microsoft/vscode/pull/78142`. That request should appear only after
 you switch back to **All**.

@@ -86,7 +86,9 @@ function render() {
   const link = input.match(
     /^https:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)(?:[/?#]|$)/,
   );
-  const query = link ? `${link[1]}#${link[2]}` : input;
+  const query = link
+    ? `${link[1]}#${link[2]}`
+    : input.replace(/\s+(?=#\d+$)/, " ");
   const matches = rows.filter(
     (p) =>
       [
